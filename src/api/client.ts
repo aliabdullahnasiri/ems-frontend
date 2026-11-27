@@ -9,7 +9,7 @@ type Tokens = { access: string; refresh: string };
 const sessionKey = 'ems.auth.session';
 function readSession(): Tokens | undefined {
  try {
-  const saved = sessionStorage.getItem(sessionKey);
+  const saved = localStorage.getItem(sessionKey);
   if (!saved) return;
   const value: unknown = JSON.parse(saved);
   if (value && typeof value === 'object' && 'access' in value && 'refresh' in value &&
@@ -17,12 +17,12 @@ function readSession(): Tokens | undefined {
    return { access: value.access, refresh: value.refresh };
   }
  } catch { /* Storage can be unavailable or contain malformed data. */ }
- try { sessionStorage.removeItem(sessionKey); } catch { /* Keep memory-only login available. */ }
+ try { localStorage.removeItem(sessionKey); } catch { /* Keep memory-only login available. */ }
 }
 function saveSession(value?: Tokens) {
  try {
-  if (value) sessionStorage.setItem(sessionKey, JSON.stringify(value));
-  else sessionStorage.removeItem(sessionKey);
+  if (value) localStorage.setItem(sessionKey, JSON.stringify(value));
+  else localStorage.removeItem(sessionKey);
  } catch { /* Restricted storage falls back to the current in-memory session. */ }
 }
 // A restored token is only a credential candidate; SessionProvider verifies /auth/me.
