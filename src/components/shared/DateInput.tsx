@@ -49,7 +49,7 @@ export function DateInput({ label, value, onChange, error, maxDate, minDate, dis
     textField: { fullWidth: true, sx: {
      '--outlined-label-offset': '13px',
      '& .MuiPickersOutlinedInput-root': { paddingInlineEnd: '4px' },
-     '& .MuiPickersOutlinedInput-sectionsContainer': { paddingBlock: '13px' },
+     '& .MuiPickersInputBase-sectionsContainer': { paddingBlock: '13px', lineHeight: '1.6' },
     }, ...(error ? { error: true, helperText: error } : {}) },
    }}/>
  </LocalizationProvider>;
