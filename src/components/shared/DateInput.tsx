@@ -36,15 +36,21 @@ export function DateInput({ label, value, onChange, error, maxDate, minDate, dis
    cancelButtonLabel: t('cancel'),
    okButtonLabel: t('confirm'),
    clearButtonLabel: t('clearDate'),
+   fieldMonthPlaceholder: ({ contentType }) => contentType === 'letter' ? 'MMM' : 'MM',
    openDatePickerDialogue: () => t('chooseDate'),
   }}>
   <DatePicker label={label} value={value} format="DD MMM YYYY" disabled={disabled}
    minDate={minDate} maxDate={maxDate}
    onChange={(date, context) => onChange(date, context.validationError)}
    slotProps={{
-    openPickerButton: { edge: false },
+    openPickerButton: { edge: false, sx: { width: 44, height: 44, p: 0 } },
+    inputAdornment: { sx: { marginInlineStart: .25 } },
     actionBar: { actions: ['clear', 'cancel', 'accept'] },
-    textField: { fullWidth: true, ...(error ? { error: true, helperText: error } : {}) },
+    textField: { fullWidth: true, sx: {
+     '--outlined-label-offset': '13px',
+     '& .MuiPickersOutlinedInput-root': { paddingInlineEnd: '4px' },
+     '& .MuiPickersOutlinedInput-sectionsContainer': { paddingBlock: '13px' },
+    }, ...(error ? { error: true, helperText: error } : {}) },
    }}/>
  </LocalizationProvider>;
 }
