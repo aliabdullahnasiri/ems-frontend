@@ -64,7 +64,7 @@ export function ShellHome() {
      <RequestState loading={loading || (!!organizationId && !organizations)} error={organizations?.error}/>
      {organization ? <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
       <Box sx={{ p: 1, borderRadius: '12px', bgcolor: theme => alpha(theme.palette.primary.main, .07) }}>
-       <Typography component="p" variant="subtitle1" dir="auto" sx={{ fontWeight: 700 }}>{organization.name}</Typography>
+       <Typography component="p" variant="subtitle1" dir={direction} sx={{ fontWeight: 700, textAlign: 'start' }}><bdi dir="auto">{organization.name}</bdi></Typography>
        <Stack direction="row" sx={{
         mt: .75, gap: .75, flexWrap: 'wrap',
         '& .MuiChip-icon': { color: 'inherit', fontSize: 16 },
