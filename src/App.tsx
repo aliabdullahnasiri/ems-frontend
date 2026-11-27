@@ -26,6 +26,9 @@ function App() {
  const text = useAuthText();
  const pageNames: Record<string, string> = {
   '/dashboard': t('dashboard'),
+  '/financial-setup/currencies': text('financeCurrencies'),
+  '/financial-setup/cashboxes': text('financeCashboxes'),
+  '/financial-setup/ledger': text('financeHistory'),
   '/organizations': text('manageOrganizations'),
   '/profile': text('profile'),
   '/account/security': text('security'),
