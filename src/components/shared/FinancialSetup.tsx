@@ -241,7 +241,10 @@ function ShopFinance({ section, shop, grants, owner, currencies }: {
        </Box>
        <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography component="h3" variant="h6" dir={direction} sx={{ overflowWrap: 'anywhere', textAlign: 'start' }}><bdi dir="auto">{box.name}</bdi></Typography>
-        <Chip size="small" variant="outlined" label={t(box.is_active ? 'activeLabel' : 'inactiveLabel')}/>
+        <Stack direction="row" sx={{ gap: .75, flexWrap: 'wrap', alignItems: 'center' }}>
+         <CopyableUuid uuid={box.uuid} variant="badge"/>
+         <Chip size="small" variant="outlined" label={t(box.is_active ? 'activeLabel' : 'inactiveLabel')}/>
+        </Stack>
        </Box>
        {canManage && <ActionDialog compact title={t('financeEditCashbox')} icon={<EditOutlined/>}>
         <Edit title={t('saveChanges')} done={refresh} save={form => write(shopPath('/cashboxes/' + box.uuid, shop.id), 'PATCH', {
@@ -279,7 +282,7 @@ function ShopFinance({ section, shop, grants, owner, currencies }: {
             details={<Stack spacing={.75} sx={{ mt: .75 }}>
              <Typography variant="body2" color="text.secondary">{t('financeZero')}</Typography>
              <Stack direction="row" sx={{ gap: .75, flexWrap: 'wrap', alignItems: 'center' }}>
-              <CopyableUuid uuid={box.uuid}/>
+              <CopyableUuid uuid={box.uuid} variant="badge"/>
               <Chip size="small" variant="outlined" label={t('financeCurrencies') + ' · ' + balances.length}/>
              </Stack>
             </Stack>}
@@ -297,7 +300,7 @@ function ShopFinance({ section, shop, grants, owner, currencies }: {
          <Stack spacing={2}>
           <FinanceSummary label={t('financeCashbox')} name={box.name} icon={<PointOfSaleOutlined/>}
            details={<Stack direction="row" sx={{ mt: .75, gap: .75, flexWrap: 'wrap' }}>
-            <CopyableUuid uuid={box.uuid}/>
+            <CopyableUuid uuid={box.uuid} variant="badge"/>
             <Chip size="small" variant="outlined" label={t(box.is_active ? 'activeLabel' : 'inactiveLabel')}/>
            </Stack>}
            action={<Box ref={setFilterTarget} sx={{ display: 'contents' }}/>}/>
