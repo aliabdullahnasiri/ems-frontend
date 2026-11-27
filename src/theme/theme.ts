@@ -139,9 +139,17 @@ const common: ThemeOptions = {
           },
         },
 
-        input: {
+        input: ({ theme }) => ({
           padding: `${outlinedInputBlockPadding} 14px`,
-        },
+          // Keep browser autofill transparent, including MUI's dark-mode fill.
+          "&:autofill, &:-webkit-autofill": {
+            WebkitBoxShadow: "none",
+            WebkitBackgroundClip: "text",
+            backgroundClip: "text",
+            WebkitTextFillColor: theme.palette.text.primary,
+            caretColor: theme.palette.text.primary,
+          },
+        }),
       },
     },
 
