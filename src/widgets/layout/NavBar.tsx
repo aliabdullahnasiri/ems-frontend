@@ -10,7 +10,7 @@ import { useLocale } from '@/i18n/locale';
 import { useMaterialController } from '@/context/useMaterialController';
 import { setDarkMode, setMiniSidenav, setOpenConfigurator, setOpenSidenav } from '@/context/materialActions';
 import { useSession } from '@/context/Session';
-import { routes } from '@/constants/routes';
+import { canAccessRoute, routes } from '@/constants/routes';
 import type { RouteItem } from '@/constants/routes';
 
 const languages = [{ value: 'en', label: 'English' }, { value: 'fa', label: 'دری' }, { value: 'ps', label: 'پښتو' }] as const;
@@ -29,7 +29,7 @@ export default function Navbar() {
  const [fullscreen, setFullscreen] = useState(false);
  const navigation = [
   { path: '/dashboard', label: t('dashboard'), icon: DashboardOutlined },
-  ...flatten(routes.flatMap(group => group.pages)).filter(item => item.path && item.path !== '/dashboard' && (!item.permission || context?.permissions?.includes(item.permission))).map(item => ({ path: item.path!, label: item.label, icon: item.icon })),
+  ...flatten(routes.flatMap(group => group.pages)).filter(item => item.path && item.path !== '/dashboard' && canAccessRoute(item, context?.permissions)).map(item => ({ path: item.path!, label: item.labelKey ? text(item.labelKey) : item.label, icon: item.icon })),
   { path: '/profile', label: text('profile'), icon: PersonOutlined },
   { path: '/account/security', label: text('security'), icon: ShieldOutlined },
  ];

@@ -25,7 +25,7 @@ export function renderRoutes(items: RouteItem[]): React.ReactNode[] {
         <Route
           key={item.path}
           path={item.path}
-          element={item.permission ? <Protected permission={item.permission}>{item.element}</Protected> : item.element}
+          element={<Protected route={item}>{item.element}</Protected>}
         />,
       );
     }

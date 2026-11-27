@@ -10,7 +10,7 @@ import {
   ListItemText,
   Typography,
 } from "@mui/material";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import {
   ExpandLessRounded,
@@ -24,9 +24,9 @@ import { fullName, initials } from "@/components/auth/identity";
 import { alpha } from "@mui/material/styles";
 import { useLocale } from "@/i18n/locale";
 import { useAuthText } from "@/components/auth/text";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
-import { routes, type RouteItem } from "@/constants/routes";
+import { canAccessRoute, routes, type RouteItem } from "@/constants/routes";
 
 import { setSidenavHovered } from "@/context/materialActions";
 
@@ -48,7 +48,7 @@ interface NavItemProps extends RouteItem {
   isMini: boolean;
   depth?: number;
   openMenu: string | null;
-  onMenuToggle: (label: string) => void;
+  onMenuToggle?: (label: string) => void;
 }
 
 interface ProfileNavProps {
@@ -66,7 +66,14 @@ export const MINI_DRAWER_WIDTH = 80;
 
 const dashboardRoutes = routes.find((route) => route.layout === "dashboard");
 
-const navigation = dashboardRoutes?.pages ?? [];
+function visibleRoutes(items: RouteItem[], permissions: readonly string[], translate: (key: NonNullable<RouteItem["labelKey"]>) => string): RouteItem[] {
+  return items.flatMap(item => {
+    if (!canAccessRoute(item, permissions)) return [];
+    const children = item.children && visibleRoutes(item.children, permissions, translate);
+    if (item.children && !children?.length) return [];
+    return [{ ...item, children, label: item.labelKey ? translate(item.labelKey) : item.label }];
+  });
+}
 
 /* =========================================================
    HELPERS
@@ -126,10 +133,6 @@ function ProfileNav({ full_name, email, avatar }: ProfileNavProps) {
   const { theme: sideNavTheme } = useSidenavTheme();
 
   const sidenav = sidenavColorMap[sidenavColor] ?? sidenavColorMap.dark;
-
-  const isSecurityActive = location.pathname === "/account/security";
-
-  const isProfileActive = location.pathname === "/profile";
 
   return (
     <Box>
@@ -226,75 +229,11 @@ function ProfileNav({ full_name, email, avatar }: ProfileNavProps) {
           ========================= */}
 
       <Collapse in={!isMini && open} timeout="auto" unmountOnExit>
-        <List component="div" disablePadding>
-          {/* PROFILE */}
-
-          <ListItemButton
-            component={NavLink}
-            to="/profile"
-            sx={{
-              mx: 2,
-              ml: 4,
-              my: 0.25,
-
-              borderRadius: "0.75rem",
-
-              py: 0.75,
-
-              color: isProfileActive
-                ? sideNavTheme.text
-                : sideNavTheme.textSecondary,
-
-              backgroundColor: isProfileActive
-                ? `${sidenav.main}12`
-                : "transparent",
-
-              "&:hover": {
-                backgroundColor: `${sidenav.main}10`,
-              },
-            }}
-          >
-            <ListItemIcon
-              sx={{
-                minWidth: 30,
-
-                color: "inherit",
-              }}
-            >
-              <PersonRounded fontSize="small" />
-            </ListItemIcon>
-
-            <ListItemText
-              primary={t("profile")}
-              sx={{
-                "& .MuiListItemText-primary": {
-                  fontSize: "0.8125rem",
-
-                  fontWeight: isProfileActive ? 600 : 500,
-                },
-              }}
-            />
-          </ListItemButton>
-
-          <ListItemButton
-            component={NavLink}
-            to="/account/security"
-            sx={{
-              mx: 2, ml: 4, my: 0.25, py: 0.75, minHeight: 44,
-              borderRadius: '0.75rem',
-              color: isSecurityActive ? sideNavTheme.text : sideNavTheme.textSecondary,
-              backgroundColor: isSecurityActive ? `${sidenav.main}12` : 'transparent',
-              '&:hover': { backgroundColor: `${sidenav.main}10` },
-            }}
-          >
-            <ListItemIcon sx={{ minWidth: 30, color: 'inherit' }}>
-              <ShieldOutlined fontSize="small" />
-            </ListItemIcon>
-            <ListItemText primary={t('security')} sx={{ '& .MuiListItemText-primary': {
-              fontSize: '0.8125rem', fontWeight: isSecurityActive ? 600 : 500,
-            } }} />
-          </ListItemButton>
-
+        <List disablePadding>
+          <NavItem path="/profile" label={t("profile")} icon={PersonRounded} depth={1}
+            sidenavColor={sidenavColor} isMini={isMini} openMenu={null} />
+          <NavItem path="/account/security" label={t("security")} icon={ShieldOutlined} depth={1}
+            sidenavColor={sidenavColor} isMini={isMini} openMenu={null} />
         </List>
       </Collapse>
     </Box>
@@ -317,6 +256,7 @@ function NavItem({
   depth = 0,
 }: NavItemProps) {
   const location = useLocation();
+  const navigate = useNavigate();
 
   const { theme: sideNavTheme } = useSidenavTheme();
 
@@ -324,8 +264,7 @@ function NavItem({
 
   const hasChildren = Boolean(children?.length);
 
-  const isActive =
-    path === location.pathname || (!!path && location.pathname === path);
+  const isActive = path === location.pathname;
 
   const hasActiveChild = children?.length
     ? containsActivePath(children, location.pathname)
@@ -342,8 +281,10 @@ function NavItem({
   const isOpen = openMenu === label;
 
   const handleClick = () => {
-    if (hasChildren && !isMini) {
-      onMenuToggle(label);
+    if (isMini && !path && children?.[0]?.path) {
+      void navigate(children[0].path);
+    } else if (hasChildren) {
+      onMenuToggle?.(label);
     }
   };
 
@@ -353,15 +294,17 @@ function NavItem({
 
   if (depth > 0) {
     return (
-      <Box>
+      <Box component="li">
         <ListItemButton
-          component={path ? NavLink : "div"}
+          component={path ? NavLink : "button"}
           to={path}
+          aria-expanded={hasChildren ? isOpen : undefined}
           onClick={handleClick}
           sx={{
             mx: 2,
 
-            ml: 4 + (depth - 1) * 2,
+            marginInlineStart: 4 + (depth - 1) * 2,
+            minHeight: 44,
 
             my: 0.25,
 
@@ -415,7 +358,7 @@ function NavItem({
 
         {hasChildren && (
           <Collapse in={!isMini && isOpen} timeout={200} unmountOnExit>
-            <Box>
+            <List disablePadding>
               {children?.map((child) => (
                 <NavItem
                   key={`${label}-${child.label}`}
@@ -427,7 +370,7 @@ function NavItem({
                   depth={depth + 1}
                 />
               ))}
-            </Box>
+            </List>
           </Collapse>
         )}
       </Box>
@@ -439,13 +382,16 @@ function NavItem({
      ======================================================= */
 
   return (
-    <Box>
+    <Box component="li">
       <ListItemButton
-        component={path ? NavLink : "div"}
+        component={path ? NavLink : "button"}
         to={path}
+        aria-label={label}
+        aria-expanded={hasChildren ? isOpen : undefined}
         onClick={handleClick}
         sx={{
           mx: 1.6,
+          width: "calc(100% - 25.6px)",
           my: 0.5,
 
           borderRadius: "0.75rem",
@@ -502,7 +448,7 @@ function NavItem({
 
       {hasChildren && (
         <Collapse in={!isMini && isOpen} timeout={200} unmountOnExit>
-          <Box>
+          <List disablePadding>
             {children?.map((child) => (
               <NavItem
                 key={`${label}-${child.label}`}
@@ -514,7 +460,7 @@ function NavItem({
                 depth={1}
               />
             ))}
-          </Box>
+          </List>
         </Collapse>
       )}
     </Box>
@@ -527,7 +473,9 @@ function NavItem({
 
 export default function Sidenav() {
   const { t } = useLocale();
-  const { user } = useSession();
+  const { user, context } = useSession();
+  const text = useAuthText();
+  const navigation = visibleRoutes(dashboardRoutes?.pages ?? [], context?.permissions ?? [], text);
   const [controller, dispatch] = useMaterialController();
 
   const { openSidenav, isMini, darkMode, sidenavColor } = controller;
@@ -540,22 +488,11 @@ export default function Sidenav() {
    * Find the parent of the
    * currently active route.
    */
-  const activeParent = useMemo(
-    () => findActiveParent(navigation, location.pathname),
-    [location.pathname],
-  );
-
-  /*
-   * Only one menu can be
-   * opened at a time.
-   */
-  const [openMenu, setOpenMenu] = useState<string | null>(activeParent);
-
-  /*
-   * Toggle parent menu.
-   */
+  const activeParent = findActiveParent(navigation, location.pathname);
+  const [menu, setMenu] = useState<{ path: string; label: string | null }>();
+  const openMenu = menu?.path === location.pathname ? menu.label : activeParent;
   const handleMenuToggle = (label: string) => {
-    setOpenMenu((previous) => (previous === label ? null : label));
+    setMenu({ path: location.pathname, label: openMenu === label ? null : label });
   };
 
   return (<>
