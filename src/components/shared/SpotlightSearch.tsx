@@ -11,7 +11,7 @@ type SearchPage = { path: string; label: string; icon: ElementType };
 export type SearchAction = { id: string; label: string; icon: ElementType; keywords?: string; onSelect: () => void };
 export function SpotlightSearch({ pages, actions = [], onClose }: { pages: SearchPage[]; actions?: SearchAction[]; onClose: () => void }) {
  const text = useAuthText();
- const { t, direction } = useLocale();
+ const { direction } = useLocale();
  const navigate = useNavigate();
  const id = useId();
  const input = useRef<HTMLInputElement>(null);
@@ -22,6 +22,7 @@ export function SpotlightSearch({ pages, actions = [], onClose }: { pages: Searc
  const matches = entries.filter(entry => `${entry.label} ${entry.keywords ?? ''}`.toLocaleLowerCase().includes(normalized));
  const index = Math.min(active, Math.max(0, matches.length - 1));
  const selectedId = matches.length ? `${id}-option-${index}` : undefined;
+ const searchShortcut = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
  const selectEntry = (entry: SearchAction) => { entry.onSelect(); onClose(); };
  useEffect(() => { if (selectedId) document.getElementById(selectedId)?.scrollIntoView?.({ block: 'nearest' }); }, [selectedId]);
  const keyStyle = { fontFamily: 'inherit', fontSize: 11, px: .6, py: .2, minWidth: 22, textAlign: 'center', border: 1, borderColor: 'divider', borderRadius: '5px', lineHeight: 1.4 };
@@ -37,7 +38,7 @@ export function SpotlightSearch({ pages, actions = [], onClose }: { pages: Searc
     if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && matches.length) { event.preventDefault(); setActive((index + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length); }
     if (event.key === 'Enter' && matches.length) { event.preventDefault(); selectEntry(matches[index]); }
    }} inputProps={{ role: 'combobox', 'aria-label': text('navigationSearch'), 'aria-expanded': true, 'aria-autocomplete': 'list', 'aria-controls': `${id}-results`, 'aria-activedescendant': selectedId, autoComplete: 'off', spellCheck: false }} sx={{ fontSize: { xs: 19, sm: 23 }, fontWeight: 400, letterSpacing: '-.02em', '& input': { p: 0, height: 36, '&::placeholder': { opacity: .6 } } }}/>
-   <Box component="button" type="button" onClick={onClose} aria-label={t('close')} sx={{ ...keyStyle, bgcolor: 'transparent', color: 'text.secondary', cursor: 'pointer', minHeight: 32, minWidth: 36, flexShrink: 0 }}>esc</Box>
+   <Box component="button" type="button" onClick={onClose} aria-label={text('close')} sx={{ ...keyStyle, bgcolor: 'transparent', color: 'text.secondary', cursor: 'pointer', minHeight: 32, minWidth: 36, flexShrink: 0 }}>Esc</Box>
   </Box>
   <Divider/>
   <Box sx={{ overflowY: 'auto', minHeight: 100, p: 1 }}>
@@ -52,9 +53,11 @@ export function SpotlightSearch({ pages, actions = [], onClose }: { pages: Searc
    {matches.length === 0 && <Typography role="status" color="text.secondary" sx={{ p: 3, textAlign: 'center', fontSize: '.875rem' }}>{text('noPages')}</Typography>}
   </Box>
   <Divider/>
-  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, px: 2.75, py: 1.25, bgcolor: 'action.hover' }}>
-   <Box sx={{ display: 'flex', alignItems: 'center', gap: .75, color: 'text.secondary' }}><Box component="kbd" sx={keyStyle}>↑↓</Box><Typography variant="caption">{text('navigateResults')}</Typography></Box>
+  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1.25, px: 2.75, py: 1.25, bgcolor: 'action.hover' }}>
+   <Box sx={{ display: 'flex', alignItems: 'center', gap: .75, color: 'text.secondary' }}><Box component="kbd" sx={keyStyle}>↑ ↓</Box><Typography variant="caption">{text('navigateResults')}</Typography></Box>
    <Box sx={{ display: 'flex', alignItems: 'center', gap: .75, color: 'text.secondary' }}><Box component="kbd" sx={keyStyle}>↵</Box><Typography variant="caption">{text('openResult')}</Typography></Box>
+   <Box sx={{ display: 'flex', alignItems: 'center', gap: .75, color: 'text.secondary' }}><Box component="kbd" sx={keyStyle}>Esc</Box><Typography variant="caption">{text('close')}</Typography></Box>
+   <Box sx={{ display: 'flex', alignItems: 'center', gap: .75, color: 'text.secondary' }}><Box component="kbd" dir="ltr" sx={keyStyle}>{searchShortcut}</Box><Typography variant="caption">{text('toggleSearchShortcut')}</Typography></Box>
   </Box>
  </Dialog>;
 }
