@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Accordion, AccordionDetails, AccordionSummary, Alert, Avatar, Box, Button, Chip, Container, IconButton, Tooltip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Paper, Skeleton, Stack, Typography } from '@mui/material';
+import { Accordion, AccordionDetails, AccordionSummary, Alert, Avatar, Box, Button, Chip, Container, IconButton, Tooltip, Dialog, DialogActions, DialogContent, Divider, Paper, Skeleton, Stack, Typography } from '@mui/material';
 import { SettingsOutlined, ArrowBackOutlined, DevicesOutlined, ExpandMore, KeyOutlined, LanguageOutlined, LockOutlined, LogoutOutlined, MailOutlined, RefreshOutlined, ShieldOutlined, SmartphoneOutlined, TabletMacOutlined, ComputerOutlined } from '@mui/icons-material';
 import { alpha } from '@mui/material/styles';
 import dayjs from 'dayjs';
@@ -16,6 +16,7 @@ import { useAuthText } from './text';
 import Configurator from '../../widgets/layout/Configurator';
 import { useMaterialController } from '../../context/useMaterialController';
 import { setOpenConfigurator } from '../../context/materialActions';
+import { ModalHeader } from '../shared/WorkspaceForms';
 
 function SectionTitle({ icon, title, description }: { icon: ReactNode; title: string; description: string }) {
  return <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-start" }}><Box sx={{ color: 'primary.main', display: 'flex', pt: .25 }}>{icon}</Box><Box><Typography component="h2" variant="h6">{title}</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: .5, maxWidth: 560 }}>{description}</Typography></Box></Stack>;
@@ -59,6 +60,7 @@ export function AccountSecurity() {
  const lock = useRef(false);
  const [revision, setRevision] = useState(0);
  const [confirm, setConfirm] = useState<'all' | SessionData>();
+ const confirmId = useId();
  const [setup, setSetup] = useState<TOTPSetupData>();
  const [setupMethod, setSetupMethod] = useState<'totp' | 'otp'>();
  const [codes, setCodes] = useState<string[]>();
@@ -136,7 +138,11 @@ export function AccountSecurity() {
    </Stack></Box>; })}
    {!!sessions?.length && <Box sx={{ pt: 2, borderTop: 1, borderColor: 'divider' }}><Button color="error" variant="outlined" startIcon={<KeyOutlined/>} disabled={busy} onClick={() => setConfirm('all')}>{t('revokeAll')}</Button></Box>}
   </Stack></Paper>
-  <Dialog open={!!confirm} fullWidth maxWidth="xs" onClose={() => { if (!busy) setConfirm(undefined); }}><DialogTitle>{t(confirm === 'all' ? 'revokeAll' : 'revoke')}</DialogTitle><DialogContent><Typography variant="body2" color="text.secondary">{t('revokeHelp')}</Typography><Typography sx={{ mt: 2, overflowWrap: 'anywhere' }}>{confirm && confirm !== 'all' ? confirm.user_agent : user?.email}</Typography></DialogContent><DialogActions><Button disabled={busy} onClick={() => setConfirm(undefined)}>{t('cancel')}</Button><Button color="error" variant="contained" loading={busy} onClick={() => void action(async () => { if (confirm === 'all') await auth.revokeAll(); else if (confirm) { await auth.revoke(confirm.uuid); await auth.me(); setRevision(v => v + 1); } setConfirm(undefined); })}>{t('confirm')}</Button></DialogActions></Dialog>
+  <Dialog open={!!confirm} fullWidth maxWidth="xs" aria-labelledby={confirmId} aria-describedby={confirmId + '-description'} onClose={() => { if (!busy) setConfirm(undefined); }}>
+   <ModalHeader id={confirmId} title={t(confirm === 'all' ? 'revokeAll' : 'revoke')} description={t('revokeHelp')} closeDisabled={busy} onClose={() => setConfirm(undefined)}/>
+   <DialogContent><Typography sx={{ overflowWrap: 'anywhere' }}>{confirm && confirm !== 'all' ? confirm.user_agent : user?.email}</Typography></DialogContent>
+   <DialogActions><Button disabled={busy} onClick={() => setConfirm(undefined)}>{t('cancel')}</Button><Button color="error" variant="contained" loading={busy} onClick={() => void action(async () => { if (confirm === 'all') await auth.revokeAll(); else if (confirm) { await auth.revoke(confirm.uuid); await auth.me(); setRevision(v => v + 1); } setConfirm(undefined); })}>{t('confirm')}</Button></DialogActions>
+  </Dialog>
  <Configurator/>
  </Stack></Container>;
 }
