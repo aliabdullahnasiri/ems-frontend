@@ -1,5 +1,6 @@
 import { MaterialControllerProvider } from "../src/context/MaterialProvider";
-import { MemoryRouter } from "react-router-dom";
+import { Dashboard } from "../src/layouts/Dashboard";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
 import {
   cleanup,
   fireEvent,
@@ -11,6 +12,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { Workspace } from "../src/components/shared/Workspace";
+import { CopyableUuid } from "../src/components/shared/CopyableUuid";
 import { SessionProvider } from "../src/context/Session";
 import { reloadPage } from "../src/utils/navigation";
 vi.mock("../src/utils/navigation", () => ({ reloadPage: vi.fn() }));
@@ -21,6 +23,15 @@ afterEach(() => {
   setTokens();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+});
+
+test('UUID copy notifications render outside their table cell', async () => {
+  const user = userEvent.setup();
+  render(<div data-testid="uuid-cell"><CopyableUuid uuid="currency-uuid"/></div>);
+  await user.click(screen.getByRole('button', { name: 'Copy UUID currency-uuid' }));
+  expect(await screen.findByText('UUID copied')).toBeTruthy();
+  expect(within(screen.getByTestId('uuid-cell')).queryByText('UUID copied')).toBeNull();
+  expect(await navigator.clipboard.readText()).toBe('currency-uuid');
 });
 
 test("a signed-in user without an organization can create and select one", async () => {
@@ -126,7 +137,7 @@ test("creating and deactivating a shop refreshes the Shops table", async () => {
   expect(within(table).getByText("Closed Shop")).toBeTruthy();
   const user = userEvent.setup();
   const copy = within(table).getByRole("button", { name: "Copy UUID " + closedShop.uuid });
-  expect(copy.textContent).toBe("d17c8326e162");
+  expect(copy.textContent).toBe("69213c25-7b4");
   await user.click(copy);
   expect(await navigator.clipboard.readText()).toBe(closedShop.uuid);
   expect(within(table).getByText("Inactive")).toBeTruthy();
@@ -368,7 +379,7 @@ test('role and member tables replace selectors, support search and paging, and p
   expect(within(members).getByText('Inactive')).toBeTruthy();
   const user = userEvent.setup();
   const ownerUuidButton = within(members).getByRole('button', { name: 'Copy UUID ' + ownerUserUuid });
-  expect(ownerUuidButton.textContent).toBe('000000000008');
+  expect(ownerUuidButton.textContent).toBe('00000000-000');
   const ownerRow = ownerUuidButton.closest('[role="row"]')!;
   expect(within(ownerRow).getAllByRole('button')).toEqual([ownerUuidButton]);
   await user.click(ownerUuidButton);
@@ -381,7 +392,7 @@ test('role and member tables replace selectors, support search and paging, and p
   fireEvent.click(userColumn);
   await waitFor(() => expect(userColumn.getAttribute('aria-sort')).toBe('descending'));
   const firstMember = within(members).getAllByRole('row')[1];
-  expect(firstMember.querySelector('[data-field="user_uuid"]')?.textContent).toBe('000000000012');
+  expect(within(firstMember).getByRole('button', { name: 'Copy UUID ' + memberUserUuid })).toBeTruthy();
 });
 
 test('custom field validation blocks bad organization slugs, UUIDs, role names, and user UUIDs', async () => {
@@ -440,3 +451,84 @@ test('server validation appears below the matching field and keeps entered value
   expect((screen.getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement).value).toBe('Records payments');
   expect(JSON.parse(String(mutations.mock.calls[0][1].body))).toEqual({ name: 'Cashier', description: 'Records payments' });
 });
+
+test("financial setup saves receipt settings and configures currencies and cashboxes for the active shop", async () => {
+  const org = { id: 2, uuid: "org-2", name: "Kabul Exchange", is_active: true, owner_id: 8 };
+  const shop = { id: 7, uuid: "shop-7", name: "Kabul Shop", is_active: true };
+  const envelope = (data: unknown) => Response.json({ success: true, data });
+  const currencies: unknown[] = [];
+  const boxes: unknown[] = [];
+  const fetcher = vi.fn(async (url: string, options: RequestInit) => {
+    const { pathname, searchParams } = new URL(url, "http://localhost");
+    if (pathname.endsWith("/auth/me")) return envelope({ uuid: "owner-8" });
+    if (pathname.endsWith("/auth/context")) return envelope({
+      organization_id: org.id, membership_id: 3, user_id: 8,
+      permissions: ["settings:read", "settings:update", "cashbox:read", "cashbox:manage"],
+    });
+    if (pathname.endsWith("/auth/organization")) return envelope(org);
+    if (pathname.endsWith("/organizations")) return envelope([org]);
+    if (pathname.endsWith("/shops")) return envelope([{ ...shop, id: 6, uuid: "shop-6", name: "Other shop" }, shop]);
+    if (pathname.endsWith("/currencies")) {
+      if (options.method !== "POST") return envelope(currencies);
+      const payload = JSON.parse(String(options.body));
+      expect(payload).toEqual({ code: "IRT", precision: 0 });
+      const currency = { ...payload, id: 12, uuid: "toman-12", is_active: true, rial_per_unit: 10 };
+      currencies.push(currency);
+      return envelope(currency);
+    }
+    expect(searchParams.get("shop_id")).toBe("7");
+    if (pathname.endsWith("/settings")) {
+      if (options.method === "PATCH") expect(JSON.parse(String(options.body)).receipt_footer).toBe("تشکر");
+      return envelope({ name: shop.name, preferred_language: "fa", receipt_footer: null });
+    }
+    if (pathname.endsWith("/cashboxes")) {
+      if (options.method !== "POST") return envelope(boxes);
+      const payload = JSON.parse(String(options.body));
+      expect(payload).toEqual({ name: "Main drawer" });
+      const box = { ...payload, id: 4, uuid: "box-4", balances: [], is_active: true };
+      boxes.push(box);
+      return envelope(box);
+    }
+    if (pathname.endsWith("/movements")) return envelope([]);
+    throw new Error("Unexpected endpoint " + pathname);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  setTokens({ access: "access", refresh: "refresh" });
+  render(<SessionProvider><MaterialControllerProvider><MemoryRouter initialEntries={["/organizations?section=shops"]}><Routes><Route path="/organizations" element={<Workspace/>}/><Route path="*" element={<Dashboard/>}/></Routes></MemoryRouter></MaterialControllerProvider></SessionProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Select shop" }));
+  expect(within(screen.getByRole("row", { name: /Kabul Shop/ })).getByText("Current")).toBeTruthy();
+  fireEvent.click(within(screen.getByRole("row", { name: /Kabul Shop/ })).getByRole("button", { name: "Shop settings" }));
+  let dialog = within(await screen.findByRole("dialog", { name: "Shop settings" }));
+  fireEvent.change(await dialog.findByRole("textbox", { name: /Receipt footer/i }), { target: { value: "تشکر" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Shop settings" })).toBeNull());
+  expect(fetcher.mock.calls.some(([url, init]) => url.includes("/settings?") && init.method === "PATCH")).toBe(true);
+
+  fireEvent.click(screen.getByRole("link", { name: "Dashboard" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Financial setup" }));
+  expect(screen.queryByRole("link", { name: "Ledger history" })).toBeNull();
+  fireEvent.click(await screen.findByRole("link", { name: "Cashboxes" }));
+
+  await screen.findByRole("button", { name: "Add cashbox" });
+  expect(screen.queryByRole("button", { name: "Shop settings" })).toBeNull();
+
+  fireEvent.click(await screen.findByRole("link", { name: "Currencies" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add currency" }));
+  dialog = within(await screen.findByRole("dialog", { name: "Add currency" }));
+  fireEvent.change(dialog.getByRole("textbox", { name: /Currency code/ }), { target: { value: "IRT" } });
+  fireEvent.change(dialog.getByRole("textbox", { name: /Decimal places/ }), { target: { value: "۰" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Save changes" }));
+  await screen.findByRole("gridcell", { name: "IRT" });
+  expect(screen.queryByRole("searchbox", { name: /Currencies/ })).toBeNull();
+  expect(screen.getByRole("button", { name: "Advanced filters" })).toBeTruthy();
+
+  fireEvent.click(await screen.findByRole("link", { name: "Cashboxes" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add cashbox" }));
+  dialog = within(await screen.findByRole("dialog", { name: "Add cashbox" }));
+  fireEvent.change(dialog.getByRole("textbox", { name: /^Name/ }), { target: { value: "Main drawer" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(fetcher.mock.calls.some(([url, init]) => url.includes("/cashboxes?") && init.method === "POST")).toBe(true));
+  fireEvent.click(await screen.findByRole("button", { name: "View balances" }));
+  const balances = within(await screen.findByRole("grid", { name: "Main drawer" }, { timeout: 2000 }));
+  expect(await balances.findByRole("gridcell", { name: "0.00 AFN" })).toBeTruthy();
+}, 10000);
