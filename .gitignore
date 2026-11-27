@@ -28,3 +28,12 @@ dist-ssr
 .env
 .env.*
 !.env.example
+# prowl-agent: derived state
+.prowl/index.db*
+.prowl/index-refresh.lock
+.prowl/cache/
+.prowl/logs/
+.prowl/editor/
+.prowl/setup-applies.json
+.prowl-setup.lock
+# /prowl-agent: derived state
