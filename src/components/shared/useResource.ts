@@ -15,9 +15,10 @@ export function useResource<T>(path: string, revision = 0, paginated = false) {
       const options = { signal: controller.signal };
       if (!paginated) return request<T>(path, options);
       const rows: unknown[] = [];
+      const separator = path.includes("?") ? "&" : "?";
       for (;;) {
         const response = await request<unknown[] | { data: unknown[] }>(
-          path + "?limit=100&offset=" + rows.length,
+          path + separator + "limit=100&offset=" + rows.length,
           options,
         );
         const page = Array.isArray(response) ? response : response.data;
