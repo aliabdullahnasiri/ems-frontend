@@ -62,14 +62,28 @@ Acceptance: switching tenants never displays or submits another tenant's cached 
 
 ## Phase 4 — Financial setup and opening balances
 
-- [ ] Build shop receipt/settings forms, currency configuration and cashbox administration.
-- [ ] Display separate balances for every cashbox/currency and distinguish physical cash from AFN carrying value.
-- [ ] Implement reviewed cash opening entries with explicit owner approval, reason and retry protection.
-- [ ] Support configured precision, Persian/Arabic numeral entry, AFN/USD/PKR and explicit IRR versus IRT units.
-- [ ] Expose authorized ledger history and cash movements with filters and pagination.
-- [ ] Prevent edits to posted financial entries; provide the supported linked reversal workflow.
+- [x] Build shop receipt/settings forms, currency configuration and cashbox administration.
+- [x] Display separate balances for every cashbox/currency and distinguish physical cash from AFN carrying value.
+- [x] Implement reviewed cash opening entries with explicit owner approval, reason and retry protection.
+- [x] Support configured precision, Persian/Arabic numeral entry, AFN/USD/PKR and explicit IRR versus IRT units.
+- [x] Expose authorized ledger history and cash movements with filters and pagination.
+- [x] Prevent edits to posted financial entries; provide the supported linked reversal workflow.
 
-Acceptance: openings reconcile to backend balances without converting or summing unlike currencies.
+Acceptance: automated opening and reversal checks reconcile cash and AFN carrying
+value separately. Owner/accountant acceptance remains pending.
+
+Financial setup is directly below Dashboard in the sidebar, with Currencies,
+Cashboxes and Ledger history as child pages. Select the working shop in Manage organizations → Shops. The selection uses the existing
+`settings:read` shop list. Cashbox reads, configuration writes, journal history
+and owner-approved postings retain their separate backend permission checks.
+The UI shows the original currency and AFN carrying value without converting
+between units or totaling unlike currencies.
+
+Verification: frontend integration tests cover receipt settings, currency and
+cashbox creation, exact localized decimal entry, owner review, identical retries,
+linked reversals, and permission-aware movement pagination. The backend finance
+API, service and migration suites passed (22 tests). Chromium checked the screen
+with fixture data in desktop English and mobile Dari and Pashto without page overflow.
 
 ## Phase 5 — Customers and agents
 
