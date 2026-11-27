@@ -1,25 +1,28 @@
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useId, useState, type ReactNode } from 'react';
-import { AddRounded, ArrowBackRounded, BusinessOutlined, CheckCircleOutlineRounded, ContentCopyOutlined, DeleteOutlineRounded, DownloadOutlined, EditOutlined, GroupsOutlined, LoginRounded, SettingsOutlined, ShieldOutlined, StorefrontOutlined, DoNotDisturbOnOutlined, SwapHorizRounded, UploadFileOutlined, PersonRemoveOutlined, PersonOffOutlined, PersonAddAltOutlined, ManageAccountsOutlined } from '@mui/icons-material';
-import { Alert, Avatar, Box, Button, ButtonBase, Checkbox, Chip, Container, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, FormControlLabel, IconButton, ListItemButton, ListItemIcon, ListItemText, MenuItem, Paper, Portal, Skeleton, Snackbar, Stack, Tooltip, Typography } from '@mui/material';
+import { AddRounded, ArrowBackRounded, BusinessOutlined, CheckCircleOutlineRounded, DeleteOutlineRounded, DownloadOutlined, EditOutlined, GroupsOutlined, LoginRounded, SettingsOutlined, ShieldOutlined, StorefrontOutlined, DoNotDisturbOnOutlined, SwapHorizRounded, UploadFileOutlined, PersonRemoveOutlined, PersonOffOutlined, PersonAddAltOutlined, ManageAccountsOutlined } from '@mui/icons-material';
+import { Alert, Avatar, Box, Button, ButtonBase, Checkbox, Chip, Container, Dialog, DialogActions, DialogContent, Divider, FormControlLabel, IconButton, ListItemButton, ListItemIcon, ListItemText, Paper, Portal, Skeleton, Snackbar, Stack, Tooltip, Typography } from '@mui/material';
 import type { GridColDef } from '@mui/x-data-grid';
+import { ShopSettings, type FinanceShop } from './ShopSettings';
 import { useResource } from './useResource';
 import { WorkspaceTable } from './WorkspaceTable';
 import { reloadPage } from '../../utils/navigation';
 import { alpha } from '@mui/material/styles';
 import { ApiError, invalidateWorkspace, request, sessionVersion } from '../../api/client';
-import type { MembershipData, OrganizationData, PermissionData, RoleData, SettingsData } from '../../api/generated';
+import type { MembershipData, OrganizationData, PermissionData, RoleData } from '../../api/generated';
+import { workingShop, chooseShop } from '../../context/shopSelection';
 import { useSession } from '../../context/Session';
 import { rememberOrganization, selectOrganization } from '../../api/organizationSelection';
 import { useMaterialController } from '../../context/useMaterialController';
 import { setOpenConfigurator } from '../../context/materialActions';
 import Configurator from '../../widgets/layout/Configurator';
+import { ModalHeader } from './WorkspaceForms';
 import { AccountMenu } from '../auth/AccountMenu';
 import { useAuthText } from '../auth/text';
 import { useLocale } from '../../i18n/locale';
 import { OrganizationCardsSkeleton } from './PageSkeleton';
 import { ActionDialog, Edit, WorkspaceField, WorkspaceFileField } from './WorkspaceForms';
-type Shop = { id: number; uuid: string; name: string; is_active: boolean };
+import { CopyableUuid } from './CopyableUuid';
 type Option = { uuid: string; name: string };
 function write(path: string, method: string, data?: unknown) {
   return request(path, {
@@ -48,13 +51,14 @@ function StatusBadge({ active }: { active: boolean }) {
 }
 function OrganizationCards({ rows, currentId, userId, disabled, select }: { rows: OrganizationData[]; currentId?: number; userId?: number; disabled: boolean; select: (org: OrganizationData) => void }) {
   const t = useAuthText();
+  const { direction } = useLocale();
   return <Box role="group" aria-label={t('organization')} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5 }}>
-    {rows.map(org => <ButtonBase key={org.uuid} aria-label={org.name} aria-current={org.id === currentId ? 'true' : undefined}
+    {rows.map(org => <ButtonBase key={org.uuid} dir={direction} aria-label={org.name} aria-current={org.id === currentId ? 'true' : undefined}
       disabled={disabled || !org.is_active} onClick={() => { if (org.id !== currentId) select(org); }}
       sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start', textAlign: 'start', p: 2, minWidth: 0, border: 1, borderRadius: '12px', borderColor: org.id === currentId ? 'primary.main' : 'divider', bgcolor: theme => org.id === currentId ? alpha(theme.palette.primary.main, .04) : 'background.paper', '&:hover': { borderColor: 'primary.main' }, '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 3 } }}>
       <BusinessOutlined sx={{ mt: .5, color: org.id === currentId ? 'primary.main' : 'text.secondary' }} />
       <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
-        <Box component="span" sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}><Typography component="span" variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>{org.name}</Typography>
+        <Box component="span" sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}><Typography component="span" variant="subtitle2" dir={direction} sx={{ overflowWrap: 'anywhere', textAlign: 'start' }}><bdi dir="auto">{org.name}</bdi></Typography>
           {org.id === currentId && <Chip component="span" size="small" variant="outlined" color="primary" icon={<CheckCircleOutlineRounded />} label={t('currentOrganization')} />}</Box>
         <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block', overflowWrap: 'anywhere', mt: .5 }}>{org.slug}</Typography>
         <Box component="span" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mt: 1.5 }}>
@@ -73,7 +77,8 @@ export function Workspace() {
   const [rev, refresh] = useState(0);
   const orgs = useResource<OrganizationData[]>('/organizations', rev, true);
   const current = orgs?.data?.find(org => org.id === context?.organization_id);
-  const [section, setSection] = useState<Section>('organization');
+  const [params] = useSearchParams();
+  const [section, setSection] = useState<Section>(params.get('section') === 'shops' ? 'shopsNav' : 'organization');
   const available = sections.filter(({ id }) => {
     if (id === 'organization') return true;
     const prefix = { shopsNav: 'settings:', membersLabel: 'organizations.members.', rolesLabel: 'roles:' }[id];
@@ -139,8 +144,8 @@ export function Workspace() {
       </Stack></Paper>
     </Box>
     <Dialog open={!!pending} onClose={() => { if (!switching) setPending(undefined); }} fullWidth maxWidth="xs" aria-labelledby={switchId} aria-describedby={switchId + '-description'}>
-      <DialogTitle id={switchId}>{t('switchOrganizationTitle')}</DialogTitle>
-      <DialogContent><DialogContentText id={switchId + '-description'}>{t('switchOrganizationHelp').replace('{name}', pending?.name || '')}</DialogContentText>{switchError && <Alert severity="error" sx={{ mt: 2 }}>{switchError}</Alert>}</DialogContent>
+      <ModalHeader id={switchId} title={t('switchOrganizationTitle')} description={t('switchOrganizationHelp').replace('{name}', pending?.name || '')} closeDisabled={switching} onClose={() => setPending(undefined)}/>
+      {switchError && <DialogContent><Alert severity="error">{switchError}</Alert></DialogContent>}
       <DialogActions sx={{ px: 3, pb: 2.5 }}><Button autoFocus disabled={switching} onClick={() => setPending(undefined)}>{t('cancel')}</Button><Button variant="contained" startIcon={<SwapHorizRounded />} loading={switching} onClick={() => { if (pending) void select(pending.uuid).catch(() => {}); }}>{t('switchOrganizationTitle')}</Button></DialogActions>
     </Dialog>
     <Configurator />
@@ -170,35 +175,25 @@ function OrganizationAdmin({ section, org, grants, owner, reload }: { section: S
   const roles = useResource<RoleData[]>(can('roles:read') ? base + '/roles' : '', rev, true);
   const members = useResource<MembershipData[]>(can('organizations.members.read') ? base + '/members' : '', rev, true);
   const defs = useResource<PermissionData[]>(can('permissions:read') ? base + '/permissions' : '', rev);
-  const shops = useResource<Shop[]>(can('settings:read') ? '/shops' : '', rev, true);
+  const shops = useResource<FinanceShop[]>(can('settings:read') ? '/shops' : '', rev, true);
   const [copyNotice, setCopyNotice] = useState<{ message: string }>();
-  async function copyUuid(uuid: string) {
-    try {
-      await navigator.clipboard.writeText(uuid);
-      setCopyNotice({ message: t('uuidCopied') });
-    } catch {
-      setCopyNotice({ message: t('uuidCopyFailed') });
-    }
-  }
-  function renderUuid(uuid: string, tabIndex: number) {
-    return <Tooltip title={t('copyUuid')}>
-      <Button type="button" size="small" color="inherit" tabIndex={tabIndex} dir="ltr"
-        aria-label={t('copyUuid') + ' ' + uuid}
-        onClick={() => void copyUuid(uuid)}
-        sx={{ minHeight: 40, gap: 0.75 }}>
-        {uuid.split('-').at(-1)}
-        <ContentCopyOutlined sx={{ fontSize: 14, color: 'text.secondary' }} />
-      </Button>
-    </Tooltip>;
-  }
-  const shopColumns: GridColDef<Shop>[] = [
+  const { context } = useSession();
+  const selected = workingShop(shops?.data ?? [], context?.user_id, org.id);
+  const shopColumns: GridColDef<FinanceShop>[] = [
     { field: 'uuid', headerName: t('shopUuid'), minWidth: 175, flex: 1,
-      renderCell: ({ row, tabIndex }) => renderUuid(row.uuid, tabIndex) },
+      renderCell: ({ row, tabIndex }) => <CopyableUuid uuid={row.uuid} tabIndex={tabIndex}/> },
     { field: 'name', headerName: t('nameLabel'), minWidth: 180, flex: 2,
       renderCell: ({ value }) => <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>{value}</Typography> },
     { field: 'status', headerName: t('statusLabel'), minWidth: 110, flex: 1,
       valueGetter: (_, row) => t(row.is_active ? 'activeLabel' : 'inactiveLabel'),
       renderCell: ({ row }) => <StatusBadge active={row.is_active} /> },
+    { field: 'workingShop', headerName: t('workingShop'), minWidth: 150, sortable: false, filterable: false,
+      renderCell: ({ row, tabIndex }) => selected?.uuid === row.uuid
+        ? <Chip size="small" color="primary" icon={<CheckCircleOutlineRounded/>} label={t('currentOrganization')}/>
+        : row.is_active && context && <Button tabIndex={tabIndex} onClick={() => {
+          chooseShop(row, context.user_id, org.id);
+          setCopyNotice({ message: t('workingShop') + ' · ' + row.name });
+        }}>{t('selectShop')}</Button> },
     { field: 'actions', headerName: t('actionsLabel'), sortable: false, filterable: false, disableExport: true,
       minWidth: 190, flex: 1.3, align: 'right', headerAlign: 'right',
       renderCell: ({ row, tabIndex }) => row.is_active && <ShopTools shop={row} grants={grants} refresh={refresh} tabIndex={tabIndex} /> },
@@ -210,7 +205,7 @@ function OrganizationAdmin({ section, org, grants, owner, reload }: { section: S
   </ActionDialog>;
   const memberColumns: GridColDef<MembershipData>[] = [
     { field: 'user_uuid', headerName: t('userUuid'), minWidth: 175, flex: 1,
-      renderCell: ({ row, tabIndex }) => renderUuid(row.user_uuid, tabIndex) },
+      renderCell: ({ row, tabIndex }) => <CopyableUuid uuid={row.user_uuid} tabIndex={tabIndex}/> },
     { field: 'access', headerName: t('accessLabel'), minWidth: 110, flex: 1, valueGetter: (_, row) => t(row.user_id === org.owner_id ? 'ownerLabel' : 'memberLabel') },
     { field: 'status', headerName: t('statusLabel'), minWidth: 110, flex: 1, valueGetter: (_, row) => t(row.is_active ? 'activeLabel' : 'inactiveLabel'), renderCell: ({ row }) => <StatusBadge active={row.is_active} /> },
     { field: 'created_at', headerName: t('joinedLabel'), type: 'date', minWidth: 140, flex: 1, valueGetter: value => value && !Number.isNaN(Date.parse(value)) ? new Date(value) : null, renderCell: ({ row }) => <DisplayDate value={row.created_at} /> },
@@ -218,7 +213,7 @@ function OrganizationAdmin({ section, org, grants, owner, reload }: { section: S
   ];
   const roleColumns: GridColDef<RoleData>[] = [
     { field: 'uuid', headerName: t('roleUuid'), minWidth: 175, flex: 1,
-      renderCell: ({ row, tabIndex }) => renderUuid(row.uuid, tabIndex) },
+      renderCell: ({ row, tabIndex }) => <CopyableUuid uuid={row.uuid} tabIndex={tabIndex}/> },
     { field: 'name', headerName: t('nameLabel'), minWidth: 130, flex: 1, renderCell: ({ value }) => <Typography variant="body2" sx={{ fontWeight: 600 }}>{value}</Typography> },
     { field: 'description', headerName: t('descriptionLabel'), minWidth: 200, flex: 2, renderCell: ({ value }) => value || '—' },
     { field: 'type', headerName: t('roleType'), minWidth: 100, flex: .7, valueGetter: (_, row) => t(row.is_system ? 'systemType' : 'customType'), renderCell: ({ value }) => <Chip size="small" variant="outlined" label={value} /> },
@@ -297,33 +292,7 @@ function AssignmentForm({ path, options, mode }: { path: string; options: Option
     {options.map(option => <FormControlLabel key={option.uuid} label={option.name} control={<Checkbox name="selected" value={mode === 'roles' ? option.uuid : option.name} defaultChecked={assigned.data?.some(item => item.uuid === option.uuid)} />} />)}
   </Edit>;
 }
-function ShopSettings({ shop, editable, refresh }: { shop: Shop; editable: boolean; refresh: () => void }) {
-  const t = useAuthText();
-  const { t: ui } = useLocale();
-  const path = '/settings?shop_id=' + shop.id;
-  const settings = useResource<SettingsData>(path);
-  if (settings?.error) return <DialogContent><Alert severity="error">{settings.error}</Alert></DialogContent>;
-  if (!settings?.data) return <DialogContent><Skeleton variant="rounded" height={80} /></DialogContent>;
-  const data = settings.data;
-  if (!editable) return <DialogContent><Typography>
-    {[data.name, data.address, data.phone, data.receipt_footer].filter(Boolean).join(' · ')}
-  </Typography></DialogContent>;
-
-  const lengths = { name: 150, address: 500, phone: 50, receipt_footer: 1000, logo_reference: 500 } as const;
-  return <Edit title={t('saveChanges')} done={refresh} save={form => write(path, 'PATCH', Object.fromEntries(form))}>
-    {(Object.keys(lengths) as (keyof typeof lengths)[]).map(key => (
-      <WorkspaceField key={key} name={key} maxLength={lengths[key]} label={t(key === 'name' ? 'nameLabel' : key)}
-        required={key === 'name'} defaultValue={data[key] ?? ''} />
-    ))}
-    <WorkspaceField select name="preferred_language" label={ui('language')} defaultValue={data.preferred_language}>
-      <MenuItem value="en">English</MenuItem>
-      <MenuItem value="fa">دری</MenuItem>
-      <MenuItem value="ps">پښتو</MenuItem>
-    </WorkspaceField>
-  </Edit>;
-}
-
-function ShopTools({ shop, grants, refresh, tabIndex }: { shop: Shop; grants: string[]; refresh: () => void; tabIndex: number }) {
+function ShopTools({ shop, grants, refresh, tabIndex }: { shop: FinanceShop; grants: string[]; refresh: () => void; tabIndex: number }) {
   const t = useAuthText();
   const [attachment, setAttachment] = useState('');
   const [showAttachment, setShowAttachment] = useState(false);
