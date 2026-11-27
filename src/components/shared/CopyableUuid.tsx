@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Box, ButtonBase, Portal, Snackbar, Tooltip } from '@mui/material';
+import { Box, ButtonBase, Chip, Portal, Snackbar, Tooltip } from '@mui/material';
 import { useAuthText } from '../auth/text';
 
-export function CopyableUuid({ uuid, tabIndex }: { uuid: string; tabIndex?: number }) {
+export function CopyableUuid({ uuid, tabIndex, variant = 'table' }: { uuid: string; tabIndex?: number; variant?: 'table' | 'badge' }) {
  const t = useAuthText();
  const [notice, setNotice] = useState<string>();
  async function copy() {
@@ -17,7 +17,10 @@ export function CopyableUuid({ uuid, tabIndex }: { uuid: string; tabIndex?: numb
  return <>
   <Box dir="ltr" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, minWidth: 0, maxWidth: '100%' }}>
    <Tooltip title={t('copyUuid')}>
-    <ButtonBase type="button" dir="ltr" tabIndex={tabIndex}
+    {variant === 'badge' ? <Chip component="button" type="button" size="small" variant="outlined" clickable
+     dir="ltr" tabIndex={tabIndex} aria-label={t('copyUuid') + ' ' + uuid}
+     onClick={() => void copy()} label={<bdi>{uuid.slice(0, 12)}</bdi>}/>
+    : <ButtonBase type="button" dir="ltr" tabIndex={tabIndex}
      aria-label={t('copyUuid') + ' ' + uuid} onClick={() => void copy()} disableRipple
      sx={{
       minWidth: 40, minHeight: 40, px: 1, py: 0.5, justifyContent: 'flex-start',
@@ -27,7 +30,7 @@ export function CopyableUuid({ uuid, tabIndex }: { uuid: string; tabIndex?: numb
       '&:hover': { color: 'primary.main', backgroundColor: 'action.hover' },
       '&:active': { transform: 'scale(.96)' },
       '@media (prefers-reduced-motion: reduce)': { transition: 'none', '&:active': { transform: 'none' } },
-     }}><bdi>{uuid.slice(0, 12)}</bdi></ButtonBase>
+     }}><bdi>{uuid.slice(0, 12)}</bdi></ButtonBase>}
    </Tooltip>
   </Box>
   <Portal>
