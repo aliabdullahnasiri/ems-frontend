@@ -1,10 +1,10 @@
 import { waitForSubmissionFeedback } from '../../utils/submissionDelay';
 import { createContext, useContext, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Stack, TextField, Tooltip, Typography, type TextFieldProps } from '@mui/material';
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, IconButton, Stack, TextField, Tooltip, Typography, type TextFieldProps } from '@mui/material';
 import { AttachFileOutlined, CloseRounded, UploadFileOutlined } from '@mui/icons-material';
 import { ApiError } from '../../api/client';
 import { useAuthText } from '../auth/text';
-import { useLocale } from '../../i18n/locale';
+import { toast } from 'sonner';
 
 const DialogContext = createContext<{ close: () => void; setBusy: (busy: boolean) => void; destructive: boolean } | null>(null);
 const FormContext = createContext<{ errors: Record<string, string>; clear: (name: string) => void }>({ errors: {}, clear: () => {} });
@@ -58,6 +58,23 @@ export function WorkspaceFileField() {
   </Box>;
 }
 
+export function ModalHeader({ id, title, description, onClose, closeDisabled = false }: {
+  id: string; title: ReactNode; description: ReactNode; onClose: () => void; closeDisabled?: boolean;
+}) {
+  const t = useAuthText();
+  return <Box component="header" sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2, px: 3, pt: 2.5, pb: 1.5 }}>
+    <Box sx={{ minWidth: 0 }}>
+      <Typography id={id} component="h2" variant="h6" sx={{ lineHeight: 1.35 }}>{title}</Typography>
+      <Typography id={id + '-description'} component="p" variant="body2" color="text.secondary" sx={{ mt: .5, mb: 0, fontWeight: 400 }}>
+        {description}
+      </Typography>
+    </Box>
+    <IconButton aria-label={t('close')} disabled={closeDisabled} onClick={onClose} edge="end" size="small" sx={{ mt: -.5, flexShrink: 0 }}>
+      <CloseRounded />
+    </IconButton>
+  </Box>;
+}
+
 export function Edit({ title, children, save, done }: { title: string; children?: ReactNode; save: (data: FormData) => Promise<unknown>; done?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -101,7 +118,7 @@ export function Edit({ title, children, save, done }: { title: string; children?
       if (file) data.set(input.name, file);
     }
     lock.current = true; setBusy(true); dialog?.setBusy(true);
-    try { await waitForSubmissionFeedback(); await save(data); done?.(); dialog?.close(); }
+    try { await waitForSubmissionFeedback(); await save(data); toast.success(t('savedWorkspace')); done?.(); dialog?.close(); }
     catch (failure) {
       if (failure instanceof ApiError) {
         setErrors(failure.fields);
@@ -128,19 +145,19 @@ export function Edit({ title, children, save, done }: { title: string; children?
   </Box>;
 }
 
-export function ActionDialog({ title, children, icon, destructive = false, primary = false, fullWidth = false, compact = false, tabIndex }: {
-  title: string; children: ReactNode; icon?: ReactNode; destructive?: boolean; primary?: boolean; fullWidth?: boolean; compact?: boolean; tabIndex?: number;
+export function ActionDialog({ title, description, children, icon, destructive = false, primary = false, fullWidth = false, compact = false, tabIndex, maxWidth = "sm" }: {
+  title: string; description?: ReactNode; children: ReactNode; icon?: ReactNode; destructive?: boolean; primary?: boolean; fullWidth?: boolean; compact?: boolean; tabIndex?: number; maxWidth?: "sm" | "md";
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const id = useId();
-  const { t } = useLocale();
+  const t = useAuthText();
   const close = () => setOpen(false);
   return <>
     {compact && icon ? <Tooltip title={title}><IconButton aria-label={title} tabIndex={tabIndex} color={destructive ? 'error' : 'primary'} onClick={() => setOpen(true)} sx={{ width: 40, height: 40 }}>{icon}</IconButton></Tooltip> :
       <Button variant={primary ? 'contained' : 'outlined'} color={destructive ? 'error' : 'primary'} fullWidth={fullWidth} startIcon={icon} onClick={() => setOpen(true)} sx={{ flexShrink: 0 }}>{title}</Button>}
-    <Dialog open={open} onClose={() => { if (!busy) close(); }} fullWidth maxWidth="sm" aria-labelledby={id}>
-      <DialogTitle id={id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, pb: 1 }}>{title}<IconButton aria-label={t('close')} disabled={busy} onClick={close} edge="end"><CloseRounded /></IconButton></DialogTitle>
+    <Dialog open={open} onClose={() => { if (!busy) close(); }} fullWidth maxWidth={maxWidth} aria-labelledby={id} aria-describedby={id + '-description'}>
+      <ModalHeader id={id} title={title} description={description ?? t('modalDefaultDescription')} closeDisabled={busy} onClose={close}/>
       <DialogContext.Provider value={{ close, setBusy, destructive }}>{children}</DialogContext.Provider>
     </Dialog>
   </>;
