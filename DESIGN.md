@@ -21,6 +21,7 @@ The navbar already implements a working Ctrl/Cmd+K page palette.
 - Heading scale: 36, 30, 26, 24, 20, 18 px; body: 15 px; small: 13 px.
 - Surfaces: 16 px corners, a subtle border, no decorative gradients or repeated shadows.
 - Inputs/buttons: 10 px corners; visible focus; floating labels; no required asterisks.
+- UUIDs outside tables use small outlined badges matching status chips and copy the full UUID when clicked. Preserve the existing UUID styles inside tables.
 
 ## Workspace composition
 
