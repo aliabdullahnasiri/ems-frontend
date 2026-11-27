@@ -155,6 +155,10 @@ const common: ThemeOptions = {
             transform: `translateX(14px) translateY(var(--outlined-label-offset, ${outlinedInputBlockPadding})) scale(1)`,
           },
 
+          "&.MuiInputLabel-outlined.MuiInputLabel-shrink": {
+            transform: "translateX(14px) translateY(-9px) scale(0.75)",
+          },
+
           "&.Mui-focused": {
             color: "primary.main",
           },
