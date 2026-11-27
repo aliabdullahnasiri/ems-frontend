@@ -3,6 +3,7 @@ import createCache from '@emotion/cache';
 import rtlPlugin from '@mui/stylis-plugin-rtl';
 import { createTheme } from '@mui/material/styles';
 import { useMemo } from 'react';
+import { Toaster } from 'sonner';
 import { useLocale } from '../i18n/locale';
 import '@fontsource/vazirmatn/400.css';
 import '@fontsource/vazirmatn/500.css';
@@ -55,6 +56,10 @@ export function AppTheme({ children }: AppThemeProps) {
     <CacheProvider value={cache}><ThemeProvider theme={theme}>
       <CssBaseline />
       {children}
+      <Toaster theme={controller.darkMode ? 'dark' : 'light'}
+        position={direction === 'rtl' ? 'bottom-left' : 'bottom-right'} dir={direction}
+        duration={5000} closeButton richColors
+        toastOptions={{ style: { fontFamily: theme.typography.fontFamily } }}/>
     </ThemeProvider></CacheProvider>
   );
 }
