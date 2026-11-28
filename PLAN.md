@@ -87,12 +87,21 @@ with fixture data in desktop English and mobile Dari and Pashto without page ove
 
 ## Phase 5 — Customers and agents
 
-- [ ] Build contacts search/create/detail/edit/deactivate, customer/agent role flags and private identity attachments.
-- [ ] Show customer and agent receivables/payables separately using plain labels: “owes us” and “we owe”.
-- [ ] Add reviewed contact opening balances, statements, date/currency filters and supported exports.
-- [ ] Show inactive contacts' retained history and protect identification/evidence display by permission.
+- [x] Build contacts search/create/detail/edit/deactivate, customer/agent role flags and private identity attachments.
+- [x] Show customer and agent receivables/payables separately using plain labels: “owes us” and “we owe”.
+- [x] Add reviewed contact opening balances, statements, date/currency filters and supported exports.
+- [x] Show inactive contacts' retained history and protect identification/evidence display by permission.
 
 Acceptance: original-currency statements match backend balances and customer/agent roles are never silently netted.
+
+Verification: frontend integration tests cover dual-role balances, inactive history,
+currency filtering across statement pages, identity access and uploads, contact
+creation, and reviewed opening balances. The backend contact API and service
+suites passed (11 tests). Chromium checked the directory and statement in desktop
+English and mobile Dari and Pashto. Owner/accountant acceptance remains pending.
+
+The CSV export includes every currency in the selected date range. Private
+attachments can be retrieved by UUID; the backend has no attachment-list endpoint.
 
 ## Phase 6 — Exchange counter
 
