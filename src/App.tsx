@@ -25,6 +25,7 @@ function App() {
  const { t } = useLocale();
  const text = useAuthText();
  const pageNames: Record<string, string> = {
+  '/contacts': text('contacts'),
   '/dashboard': t('dashboard'),
   '/financial-setup/currencies': text('financeCurrencies'),
   '/financial-setup/cashboxes': text('financeCashboxes'),
