@@ -1,4 +1,5 @@
-import { AccountBalanceWalletOutlined, CurrencyExchangeOutlined, DashboardRounded, PointOfSaleOutlined, ReceiptLongOutlined } from "@mui/icons-material";
+import { ContactsRoute } from "../components/contacts/ContactsRoute";
+import { PeopleOutlined, AccountBalanceWalletOutlined, CurrencyExchangeOutlined, DashboardRounded, PointOfSaleOutlined, ReceiptLongOutlined } from "@mui/icons-material";
 
 import type { AuthKey } from "../components/auth/text";
 import { FinanceRoute } from "../components/shared/FinanceRoute";
@@ -36,6 +37,8 @@ export const routes: RouteGroup[] = [{
   layout: "dashboard",
   pages: [
     { label: "Dashboard", path: "/dashboard", icon: DashboardRounded, element: <ShellHome /> },
+    { label: "Customers and agents", labelKey: "contacts", path: "/contacts", icon: PeopleOutlined, permissions: ["contact:read"],
+      element: <ContactsRoute/> },
     { label: "Financial setup", labelKey: "financeSetup", icon: AccountBalanceWalletOutlined, children: financePages.map(page => ({
       ...page,
       element: <FinanceRoute section={page.section}/>,
