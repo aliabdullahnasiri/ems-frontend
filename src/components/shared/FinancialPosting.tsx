@@ -4,11 +4,11 @@ import {
  FormControlLabel, Stack,
 } from '@mui/material';
 import { ApiError, financialIntent } from '../../api/client';
-import type { EntryData, OpeningBalanceRequest, ReversalRequest } from '../../api/generated';
+import type { ContactOpeningRequest, EntryData, OpeningBalanceRequest, ReversalRequest } from '../../api/generated';
 import { useAuthText } from '../auth/text';
 import { ModalHeader } from './WorkspaceForms';
 
-type Posting = OpeningBalanceRequest | ReversalRequest;
+type Posting = ContactOpeningRequest | OpeningBalanceRequest | ReversalRequest;
 
 export function FinancialPosting({ path, payload, title, children, close, posted }: {
  path: string; payload: Posting; title: string; children: ReactNode;
