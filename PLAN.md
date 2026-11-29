@@ -30,6 +30,7 @@ Acceptance: the EMS shell builds, exposes no pharmacy pages, and works in both R
 - [x] Parse standard response envelopes and sanitized validation field paths; handle binary file/CSV responses separately.
 - [x] Add connection status, authentication expiry, forbidden, missing record, conflict, validation, rate-limit and server-error states.
 - [x] Implement reusable decimal/currency inputs, search, paginated tables, date filters, permission gates, confirmation dialogs and receipt layouts.
+- [x] Use an Active switch for cashbox status and exclusive toggle buttons for trade direction, contact opening choices, and directory status filters. Document shared form spacing in [the design plan](DESIGN.md#form-choices-and-spacing) and verify cashbox switch alignment on desktop English and mobile Dari layouts.
 - [x] Preserve a stable `Idempotency-Key` and exact payload across uncertain financial submissions; do not queue offline money writes.
 - [x] Add a frontend test runner and component/browser integration tests.
 
@@ -91,6 +92,8 @@ with fixture data in desktop English and mobile Dari and Pashto without page ove
 - [x] Show customer and agent receivables/payables separately using plain labels: “owes us” and “we owe”.
 - [x] Add reviewed contact opening balances, statements, date/currency filters and supported exports.
 - [x] Show inactive contacts' retained history and protect identification/evidence display by permission.
+- [x] Split Customers and Agents into separate directories with role-specific creation and paginated tables based on the Currencies layout.
+- [x] Keep the contact dialog the same size across tabs. Use a paginated movements table and a Statement header card with advanced filters and CSV export.
 
 Acceptance: original-currency statements match backend balances and customer/agent roles are never silently netted.
 
@@ -105,15 +108,19 @@ attachments can be retrieved by UUID; the backend has no attachment-list endpoin
 
 ## Phase 6 — Exchange counter
 
-- [ ] Implement manual buy/sell rate entry/history and a clear base/quote pair selector.
-- [ ] State rate direction explicitly: quote units per one base unit; buy/sell is from the shop's perspective.
-- [ ] Quote via `POST /exchanges/quote`; display received/paid currencies, rounding and required AFN valuations.
-- [ ] Post with stable retry keys and show server-returned receipt/reference, not a locally fabricated receipt.
-- [ ] Support walk-in cash trades, customer-linked credit/partial trades and explicit unpaid foreign valuation inputs.
-- [ ] Implement searchable exchange history, immutable receipt reprints and owner-approved reversals.
-- [ ] Explain linked-payment reversal dependencies and stale quotes/insufficient cash without losing entered data.
+The Exchange counter sidebar contains Rate history and Exchange history. Operators with exchange creation permission open New exchange beside Advanced filters on Exchange history. The former `/exchanges/new` route opens the creation dialog there. Operators with create-only access can post an exchange without fetching history.
 
-Acceptance: buy/sell, credit, concurrent cash changes, identical retries, reversal conflicts and Unicode receipts are tested.
+- [x] Implement manual buy/sell rate entry/history and a clear base/quote pair selector.
+- [x] State rate direction explicitly: quote units per one base unit; buy/sell is from the shop's perspective.
+- [x] Quote via `POST /exchanges/quote`; display received/paid currencies, rounding and required AFN valuations.
+- [x] Post with stable retry keys and show server-returned receipt/reference, not a locally fabricated receipt.
+- [x] Support walk-in cash trades, customer-linked credit/partial trades and explicit unpaid foreign valuation inputs.
+- [x] Implement searchable exchange history, immutable receipt reprints and owner-approved reversals.
+- [x] Explain linked-payment reversal dependencies and stale quotes/insufficient cash without losing entered data.
+
+Verification on 2026-11-29 covered walk-in buys, partial-credit sales, explicit foreign payable valuation, concurrent cash changes, identical retries, linked-payment reversal conflicts and Unicode receipts. Playwright exercised the production frontend against the real API with an isolated SQLite database, including a lost posting response, a competing cash spend, a receipt PDF and an owner reversal. Mobile layout checks covered Dari and Pashto.
+
+Rates, postings and reversals commit before the API acknowledges success. Separate-session API tests verify persistence. Owner/accountant accounting acceptance is pending.
 
 ## Phase 7 — Customer payments
 
