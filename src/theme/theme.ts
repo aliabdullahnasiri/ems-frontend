@@ -78,7 +78,19 @@ const common: ThemeOptions = {
       styleOverrides: { asterisk: { display: "none" } },
     },
     MuiFormControlLabel: {
-      styleOverrides: { asterisk: { display: "none" } },
+      styleOverrides: {
+        root: {
+          marginInline: 0,
+          minHeight: 44,
+          minWidth: 0,
+          gap: 12,
+          alignItems: "center",
+          "& .MuiSwitch-root, & .MuiCheckbox-root": { flexShrink: 0 },
+          "& .MuiCheckbox-root": { padding: 0 },
+        },
+        label: { fontSize: "0.875rem", lineHeight: 1.6, overflowWrap: "anywhere" },
+        asterisk: { display: "none" },
+      },
     },
     MuiTextField: {
       defaultProps: {
