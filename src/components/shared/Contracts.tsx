@@ -1,7 +1,7 @@
 import { DateInput } from './DateInput';
 import { dateFormat, parseDate } from './dateValue';
 import { useLocale } from "../../i18n/locale";
-import { Alert, Button, Dialog, DialogActions, DialogContent, InputAdornment, Stack, TextField, Table, TableBody, TableCell, TableHead, TableRow, TablePagination, CircularProgress } from '@mui/material';
+import { Alert, Button, Dialog, DialogActions, DialogContent, InputAdornment, Stack, TextField, CircularProgress } from '@mui/material';
 import { SearchRounded } from '@mui/icons-material';
 import type { ReactNode } from 'react';
 import { ApiError } from '../../api/client';
@@ -55,5 +55,4 @@ export function Confirmation({ open, title, children, onConfirm, onClose, busy }
   <DialogActions><Button disabled={busy} onClick={onClose}>{t("cancel")}</Button><Button disabled={busy} onClick={onConfirm}>{t("confirm")}</Button></DialogActions>
  </Dialog>;
 }
-export function PaginatedTable({ headers, rows, count, page, onPage }: { headers: string[]; rows: { key: string; cells: ReactNode[] }[]; count: number; page: number; onPage: (page: number) => void }) { return <div style={{ overflowX: 'auto' }}><Table><TableHead><TableRow>{headers.map(h => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead><TableBody>{rows.map(r => <TableRow key={r.key}>{r.cells.map((cell, i) => <TableCell key={i}>{cell}</TableCell>)}</TableRow>)}</TableBody></Table><RequestState empty={!rows.length} /><TablePagination component="div" count={count} page={page} rowsPerPage={25} rowsPerPageOptions={[25]} onPageChange={(_, value) => onPage(value)} /></div>; }
 export function Receipt({ reference, children }: { reference: string; children: ReactNode }) { return <article className="receipt"><h2>EMS</h2><p><bdi>{reference}</bdi></p>{children}</article>; }
