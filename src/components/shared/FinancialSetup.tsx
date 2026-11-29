@@ -1,7 +1,8 @@
+import { RecordPicker } from './RecordPicker';
 import { Link } from 'react-router-dom';
 import { useState, type ReactNode } from 'react';
 import {
- Alert, Box, Button, Chip, DialogContent, Divider, MenuItem, Stack, Typography,
+ FormControlLabel, Switch, Alert, Box, Button, Chip, DialogContent, Divider, Stack, Typography,
 } from '@mui/material';
 import { AddRounded, CurrencyExchangeOutlined, EditOutlined, PointOfSaleOutlined, ReceiptLongOutlined, StorefrontOutlined, ToggleOffOutlined, ToggleOnOutlined } from '@mui/icons-material';
 import { toast } from 'sonner';
@@ -52,7 +53,7 @@ export function FinancialSetup({ section, shop, grants, owner, organizationName 
  const currencies = useResource<CurrencyData[]>(can('settings:read') ? '/currencies' : '', revision, true);
  return <Stack spacing={3} divider={<Divider/>}>
   {section === 'currencies' && <WorkspaceTable hideSearch label={t('financeCurrencies')} rows={currencies?.data}
-   facets={[{ key: 'status', type: 'select', label: t('statusLabel'), allLabel: t('allTableStatuses'),
+   facets={[{ key: 'status', type: 'select', toggle: true, label: t('statusLabel'), allLabel: t('allTableStatuses'),
     options: [{ value: 'active', label: t('activeLabel') }, { value: 'inactive', label: t('inactiveLabel') }],
     matches: (row, status) => row.is_active === (status === 'active'),
    }]}
@@ -230,12 +231,10 @@ function ShopFinance({ section, shop, grants, owner, currencies }: {
        </Box>
        {canManage && <ActionDialog compact title={t('financeEditCashbox')} icon={<EditOutlined/>}>
         <Edit title={t('saveChanges')} done={refresh} save={form => write(shopPath('/cashboxes/' + box.uuid, shop.id), 'PATCH', {
-         name: value(form, 'name').trim(), is_active: value(form, 'is_active') === 'active',
+         name: value(form, 'name').trim(), is_active: form.has('is_active'),
         } satisfies CashboxUpdateRequest)}>
          <WorkspaceField name="name" label={t('nameLabel')} required maxLength={150} defaultValue={box.name}/>
-         <WorkspaceField name="is_active" select label={t('statusLabel')} defaultValue={box.is_active ? 'active' : 'inactive'}>
-          <MenuItem value="active">{t('activeLabel')}</MenuItem><MenuItem value="inactive">{t('inactiveLabel')}</MenuItem>
-         </WorkspaceField>
+         <FormControlLabel label={t('activeLabel')} control={<Switch name="is_active" defaultChecked={box.is_active}/>}/>
         </Edit>
        </ActionDialog>}
       </Stack>
@@ -314,18 +313,17 @@ function OpeningForm({ boxes, currencies, review }: {
  boxes: CashboxData[]; currencies: CurrencyData[]; review: (form: FormData) => void;
 }) {
  const t = useAuthText();
+ const [boxId, setBoxId] = useState(String(boxes[0].id));
  const [id, setId] = useState(String(currencies[0].id));
  const currency = currencies.find(item => String(item.id) === id);
  return <Edit title={t('financeReview')} save={async form => review(form)}>
-  <WorkspaceField select name="cashbox_id" label={t('financeCashbox')} defaultValue={String(boxes[0].id)}>
-   {boxes.map(box => <MenuItem key={box.uuid} value={String(box.id)}>{box.name}</MenuItem>)}
-  </WorkspaceField>
-  <WorkspaceField select name="currency_id" label={t('financeCurrency')} value={id} onChange={event => setId(event.target.value)}>
-   {currencies.map(item => <MenuItem key={item.uuid} value={String(item.id)}>{item.code}</MenuItem>)}
-  </WorkspaceField>
-  <WorkspaceField name="amount" label={t('financePhysical') + ' (' + currency?.code + ')'} required maxLength={40}
-   helperText={t('financeDecimal').replace('{count}', String(currency?.precision))} dir="ltr"/>
-  {currency?.code !== 'AFN' && <WorkspaceField name="book_afn" label={t('financeBook')} required maxLength={40} dir="ltr"/>}
+  <RecordPicker required name="cashbox_id" label={t('financeCashbox')} value={boxId} onChange={setBoxId}
+   options={boxes.map(box => ({ value: String(box.id), label: box.name, uuid: box.uuid }))}/>
+  <RecordPicker required name="currency_id" label={t('financeCurrency')} value={id} onChange={setId}
+   options={currencies.map(item => ({ value: String(item.id), label: item.code, uuid: item.uuid }))}/>
+  <WorkspaceField name="amount" label={t('financePhysical') + (currency ? ' (' + currency.code + ')' : '')} required maxLength={40}
+   helperText={currency && t('financeDecimal').replace('{count}', String(currency.precision))} dir="ltr"/>
+  {currency && currency.code !== 'AFN' && <WorkspaceField name="book_afn" label={t('financeBook')} required maxLength={40} dir="ltr"/>}
   <WorkspaceField name="reason" label={t('financeReason')} required multiline maxLength={500}/>
  </Edit>;
 }
