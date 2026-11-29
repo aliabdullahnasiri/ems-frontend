@@ -1,10 +1,9 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Alert,
   Button,
   Box,
-  ButtonBase,
   Chip,
   Dialog,
   DialogContent,
@@ -12,7 +11,6 @@ import {
   Tabs,
   Paper,
   Stack,
-  TextField,
   Typography,
 } from '@mui/material';
 import { request, sessionVersion } from '../../api/client';
@@ -20,31 +18,37 @@ import type { ContactData, OrganizationData } from '../../api/generated';
 import { useSession } from '../../context/Session';
 import { workingShop } from '../../context/shopSelection';
 import { useAuthText } from '../auth/text';
-import { RequestState, SearchInput } from '../shared/Contracts';
+import { RequestState } from '../shared/Contracts';
 import {
-  ContactsOutlined,
+  AccountBalanceWalletOutlined,
   StorefrontOutlined,
+  VisibilityOutlined,
   PersonOutlineRounded,
   BadgeOutlined,
   CheckCircleOutlineRounded,
   PauseCircleOutlineRounded,
   PersonOffOutlined,
-  LocalPhoneOutlined,
-  PlaceOutlined,
-  ChevronRightRounded,
+  ArrowForwardRounded,
 } from '@mui/icons-material';
 import { FinanceSummary } from '../shared/FinanceSummary';
 import { TableFilters } from '../shared/TableFilters';
-import { alpha } from '@mui/material/styles';
+import { CopyableUuid } from '../shared/CopyableUuid';
 import { useLocale } from '../../i18n/locale';
 import type { FinanceShop } from '../shared/ShopSettings';
-import { ActionDialog, Edit, ModalHeader } from '../shared/WorkspaceForms';
+import { ActionDialog, Edit, ModalHeader, WorkspaceField } from '../shared/WorkspaceForms';
+import { ValidatedForm } from '../shared/ValidatedForm';
 import { useResource } from '../shared/useResource';
 import { ContactForm, IdentityFiles } from './ContactForms';
+import { WorkspaceTable } from '../shared/WorkspaceTable';
+import type { GridColDef } from '@mui/x-data-grid';
+import { ContactProfile } from './ContactProfile';
 import { ContactOpening } from './ContactOpening';
 import { ContactStatement } from './ContactStatement';
 
-export default function ContactsPage() {
+type DirectoryRole = 'customer' | 'agent';
+
+export default function ContactsPage({ role }: { role: DirectoryRole }) {
+  const { direction } = useLocale();
   const t = useAuthText();
   const { context } = useSession();
   const grants = context?.permissions ?? [];
@@ -62,15 +66,21 @@ export default function ContactsPage() {
     : undefined;
   const uuid = canList ? shop?.uuid : manual;
   return (
-    <Stack spacing={2}>
-      <Box>
-        <Typography variant="h4" component="h1">
-          {t('contacts')}
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-          {t('contactsIntro')}
-        </Typography>
-      </Box>
+    <Stack spacing={2.5} sx={{ minWidth: 0 }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' } }}>
+        <Box>
+          <Typography variant="h4" component="h1">
+            {t(role === 'customer' ? 'customersLabel' : 'agentsLabel')}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+            {t('contactsIntro')}
+          </Typography>
+        </Box>
+        <Button component={Link} to="/organizations" variant="contained"
+          endIcon={<ArrowForwardRounded sx={{ transform: direction === 'rtl' ? 'rotate(180deg)' : undefined }} />}>
+          {t('manageOrganizations')}
+        </Button>
+      </Stack>
       {org?.error && (
         <Alert severity="error" action={<Button onClick={() => setRetry((n) => n + 1)}>{t('retry')}</Button>}>
           {org.error}
@@ -88,27 +98,25 @@ export default function ContactsPage() {
         </Button>
       )}
       {!canList && (
-        <Stack
-          component="form"
-          direction="row"
-          spacing={1}
+        <ValidatedForm
+          sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}
           onSubmit={(e) => {
             e.preventDefault();
             setManual(String(new FormData(e.currentTarget).get('uuid')).trim());
           }}
         >
-          <TextField
+          <WorkspaceField
             required
             name="uuid"
             label={t('shopUuid')}
-            slotProps={{ htmlInput: { pattern: '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}' } }}
           />
           <Button type="submit">{t('openShop')}</Button>
-        </Stack>
+        </ValidatedForm>
       )}
       {uuid && (
         <Directory
-          key={version + uuid}
+          key={version + uuid + role}
+          role={role}
           shop={uuid}
           shopName={shop?.name ?? uuid}
           grants={grants}
@@ -120,18 +128,21 @@ export default function ContactsPage() {
 }
 
 function Directory({
+  role,
   shop,
   shopName,
   grants,
   owner,
 }: {
+  role: DirectoryRole;
   shop: string;
   shopName: string;
   grants: string[];
   owner: boolean;
 }) {
   const t = useAuthText();
-  const { direction } = useLocale();
+  const label = t(role === 'customer' ? 'customersLabel' : 'agentsLabel');
+  const isCustomer = role === 'customer';
   const [ledgerRevision, setLedgerRevision] = useState(0);
   const dialogId = useId();
   const [section, setSection] = useState<'balances' | 'details' | 'statement'>('balances');
@@ -142,15 +153,14 @@ function Directory({
   const [selected, setSelected] = useState('');
   const [revision, setRevision] = useState(0);
   const [search, setSearch] = useState('');
-  const [role, setRole] = useState('');
+  const [pageSize, setPageSize] = useState(10);
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(0);
   const refresh = () => setRevision((v) => v + 1);
   const path = '/contacts/' + selected;
   const detail = useResource<ContactData>(selected ? path : '', revision);
-  const query = new URLSearchParams({ shop_uuid: shop, limit: '26', offset: String(page * 25) });
+  const query = new URLSearchParams({ shop_uuid: shop, role, limit: String(pageSize + 1), offset: String(page * pageSize) });
   if (search.trim()) query.set('search', search.trim());
-  if (role) query.set('role', role);
   if (status) query.set('active', status);
   const list = useResource<ContactData[]>('/contacts?' + query, revision);
   const manage = grants.includes('contact:manage');
@@ -160,307 +170,73 @@ function Directory({
     refresh();
   };
   const contact = detail?.data;
-  const roleNames = (row: ContactData) =>
-    [row.is_customer && t('customer'), row.is_agent && t('agent')].filter(Boolean).join(' · ');
-  const error = list?.error;
-  const filtered = !!(search.trim() || role || status);
-  function clearFilters() {
-    setSearch('');
-    setRole('');
-    setStatus('');
-    setPage(0);
-  }
+  const balanceHeader = (action?: ReactNode) => (
+    <FinanceSummary heading="h3" name={t('contactBalances')} icon={<AccountBalanceWalletOutlined />} borderRadius="28px"
+      details={<Typography variant="body2" color="text.secondary" sx={{ mt: 1, lineHeight: 1.65 }}>
+        {t('customerBalancesDescription')}
+      </Typography>}
+      action={action}/>
+  );
+  const opening = section === 'balances' && contact?.is_active && owner && grants.includes('opening_balance:create')
+    ? <ContactOpening contact={contact} shopName={shopName} refresh={() => setLedgerRevision(v => v + 1)}
+        renderHeader={isCustomer ? balanceHeader : undefined}/>
+    : null;
+  const rows = list?.data;
+  const hasNext = !!rows && rows.length > pageSize;
+  const total = rows && !hasNext ? page * pageSize + rows.length : -1;
   return (
-    <Paper sx={{ p: { xs: 2, md: 3 }, minWidth: 0 }}>
+    <Paper sx={{ p: { xs: 2, md: 3 }, minWidth: 0, borderRadius: '24px' }}>
       <Stack spacing={2} sx={{ minWidth: 0 }}>
-        <FinanceSummary
-          label={t('workingShop')}
-          name={shopName}
-          icon={<StorefrontOutlined />}
-          action={manage && <ContactForm shop={shop} identity={identity} saved={saved} />}
-        />
-        {error && (
-          <Alert severity="error" action={<Button onClick={refresh}>{t('retry')}</Button>}>
-            {error}
-          </Alert>
-        )}
-        <Box
-          role="group"
-          aria-label={t('rolesLabel')}
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3,minmax(0,1fr))',
-            gap: { xs: 1, sm: 1.5 },
-          }}
-        >
-          {(
-            [
-              ['', 'allContacts', ContactsOutlined],
-              ['customer', 'customersLabel', PersonOutlineRounded],
-              ['agent', 'agentsLabel', BadgeOutlined],
-            ] as const
-          ).map(([value, label, Icon]) => (
-            <ButtonBase
-              key={value}
-              aria-pressed={role === value}
-              onClick={() => {
-                setRole(value);
+        <FinanceSummary label={t('workingShop')} name={shopName} icon={<StorefrontOutlined />}
+          details={rows && <Chip size="small" variant="outlined" sx={{ mt: .75 }}
+            label={label + ' · ' + (hasNext ? (page + 1) * pageSize + '+' : total)} />}
+          action={<>
+            <TableFilters advanced showActive label={label} values={{ search, status }}
+              fields={[
+                { key: 'search', type: 'search', label: t('contactSearch') },
+                { key: 'status', type: 'select', toggle: true, label: t('statusLabel'), allLabel: t('allTableStatuses'),
+                  options: [{ value: 'true', label: t('activeLabel') }, { value: 'false', label: t('inactiveLabel') }] },
+              ]}
+              onChange={values => {
+                setSearch((values.search ?? '').slice(0, 150));
+                setStatus(values.status ?? '');
                 setPage(0);
-              }}
-              sx={(theme) => ({
-                display: 'flex',
-                flexDirection: { xs: 'column', sm: 'row' },
-                gap: { xs: 0.75, sm: 1.5 },
-                justifyContent: { sm: 'flex-start' },
-                p: { xs: 1.25, sm: 2 },
-                border: 1,
-                borderRadius: '14px',
-                color: role === value ? 'primary.main' : 'text.secondary',
-                borderColor: role === value ? 'primary.main' : 'divider',
-                bgcolor: role === value ? alpha(theme.palette.primary.main, 0.08) : 'background.paper',
-                '&:hover': { bgcolor: 'action.hover' },
-                '&.Mui-focusVisible': { outline: '2px solid', outlineOffset: 2 },
-              })}
-            >
-              <Icon />
-              <Typography component="span" variant="subtitle2" sx={{ textAlign: 'center' }}>
-                {t(label)}
-              </Typography>
-            </ButtonBase>
-          ))}
-        </Box>
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={1.5}
-          sx={{ alignItems: { sm: 'flex-start' } }}
-        >
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <SearchInput
-              label={t('contactSearch')}
-              value={search}
-              onChange={(v) => {
-                setSearch(v.slice(0, 150));
-                setPage(0);
-              }}
-            />
-          </Box>
-          <TableFilters
-            advanced
-            showActive
-            label={t('contacts')}
-            values={{ status }}
-            fields={[
-              {
-                key: 'status',
-                type: 'select',
-                label: t('statusLabel'),
-                allLabel: t('allTableStatuses'),
-                options: [
-                  { value: 'true', label: t('activeLabel') },
-                  { value: 'false', label: t('inactiveLabel') },
-                ],
-              },
-            ]}
-            onChange={(values) => {
-              setStatus(values.status || '');
-              setPage(0);
-            }}
-          />
-        </Stack>
-        {list?.data?.length ? (
-          <Box
-            component="ul"
-            aria-label={t('contacts')}
-            sx={{
-              listStyle: 'none',
-              m: 0,
-              p: 0,
-              display: 'grid',
-              gap: 2,
-              gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,18rem),1fr))',
-            }}
-          >
-            {list.data.slice(0, 25).map((row) => (
-              <Box component="li" key={row.uuid} sx={{ minWidth: 0 }}>
-                <ButtonBase
-                  aria-label={row.name}
-                  onClick={() => setSelected(row.uuid)}
-                  sx={{
-                    width: '100%',
-                    height: '100%',
-                    alignItems: 'stretch',
-                    flexDirection: 'column',
-                    gap: 2,
-                    p: 2.25,
-                    textAlign: 'start',
-                    border: 1,
-                    borderColor: 'divider',
-                    borderRadius: '16px',
-                    bgcolor: 'background.paper',
-                    '&:hover': { borderColor: 'primary.main', bgcolor: 'action.hover' },
-                    '&.Mui-focusVisible': {
-                      outline: '2px solid',
-                      outlineColor: 'primary.main',
-                      outlineOffset: 2,
-                    },
-                  }}
-                >
-                  <Stack component="span" direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-                    <Box
-                      component="span"
-                      sx={(theme) => ({
-                        display: 'grid',
-                        placeItems: 'center',
-                        width: 44,
-                        height: 44,
-                        flexShrink: 0,
-                        borderRadius: '12px',
-                        bgcolor: alpha(theme.palette.primary.main, 0.1),
-                        color: 'primary.main',
-                      })}
-                    >
-                      {row.is_agent ? <BadgeOutlined /> : <PersonOutlineRounded />}
-                    </Box>
-                    <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography
-                        component="span"
-                        variant="h6"
-                        sx={{ display: 'block', overflowWrap: 'anywhere' }}
-                      >
-                        <bdi>{row.name}</bdi>
-                      </Typography>
-                      <Typography component="span" variant="body2" color="text.secondary">
-                        {roleNames(row)}
-                      </Typography>
-                    </Box>
-                    <ChevronRightRounded
-                      sx={{
-                        color: 'text.secondary',
-                        transform: direction === 'rtl' ? 'rotate(180deg)' : undefined,
-                      }}
-                    />
-                  </Stack>
-                  <Box
-                    component="span"
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 1,
-                      flexWrap: 'wrap',
-                      borderTop: 1,
-                      borderColor: 'divider',
-                      pt: 1.5,
-                      mt: 'auto',
-                    }}
-                  >
-                    {row.phone && (
-                      <Typography
-                        component="span"
-                        variant="body2"
-                        sx={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 0.75,
-                          overflowWrap: 'anywhere',
-                        }}
-                      >
-                        <LocalPhoneOutlined fontSize="small" color="action" />
-                        <bdi dir="ltr">{row.phone}</bdi>
-                      </Typography>
-                    )}
-                    <Chip
-                      component="span"
-                      size="small"
-                      variant="outlined"
-                      label={t(row.is_active ? 'activeLabel' : 'inactiveLabel')}
-                      sx={{ marginInlineStart: 'auto' }}
-                    />
-                  </Box>
-                  {row.location && (
-                    <Typography
-                      component="span"
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ display: 'flex', alignItems: 'center', gap: 0.75, overflowWrap: 'anywhere' }}
-                    >
-                      <PlaceOutlined fontSize="small" />
-                      <bdi>{row.location}</bdi>
-                    </Typography>
-                  )}
-                </ButtonBase>
-              </Box>
-            ))}
-          </Box>
-        ) : list?.data ? (
-          <Stack
-            spacing={1}
-            sx={{
-              border: 1,
-              borderColor: 'divider',
-              borderRadius: '16px',
-              py: 5,
-              px: 2,
-              alignItems: 'center',
-              textAlign: 'center',
-            }}
-          >
-            <Box
-              sx={{
-                p: 1.5,
-                display: 'flex',
-                borderRadius: '16px',
-                bgcolor: 'action.hover',
-                color: 'text.secondary',
-              }}
-            >
-              <ContactsOutlined />
-            </Box>
-            <Typography variant="h6">{t(filtered || page ? 'noMatchingRows' : 'contactsEmpty')}</Typography>
-            {filtered ? (
-              <Button onClick={clearFilters}>{t('clearTableFilters')}</Button>
-            ) : (
-              manage &&
-              !page && (
-                <Typography variant="body2" color="text.secondary">
-                  {t('contactsEmptyHelp')}
-                </Typography>
-              )
-            )}
-          </Stack>
-        ) : (
-          !error && <RequestState loading />
-        )}
-        {list?.data && (page > 0 || list.data.length > 0) && (
-          <Stack
-            direction="row"
-            spacing={1}
-            sx={{ alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}
-          >
-            {!!list.data.length && (
-              <Typography variant="body2" color="text.secondary">
-                <bdi>
-                  {page * 25 + 1}–{page * 25 + Math.min(25, list.data.length)}
-                </bdi>
-              </Typography>
-            )}
-            <Button size="small" disabled={!page} onClick={() => setPage(page - 1)}>
-              {t('previousPage')}
-            </Button>
-            <Button size="small" disabled={list.data.length <= 25} onClick={() => setPage(page + 1)}>
-              {t('nextPage')}
-            </Button>
-          </Stack>
+              }} />
+            {manage && <ContactForm directoryRole={role} shop={shop} identity={identity} saved={saved} />}
+          </>} />
+        {list?.error ? (
+          <Alert severity="error" action={<Button onClick={refresh}>{t('retry')}</Button>}>{list.error}</Alert>
+        ) : !rows ? <RequestState loading /> : (
+          <WorkspaceTable<ContactData> label={label} rows={rows.slice(0, pageSize)}
+            emptyLabel={t(search || status ? 'noMatchingRows' : 'noRows')}
+            serverPagination={{ model: { page, pageSize }, hasNextPage: hasNext,
+              onChange: model => { setPage(model.page); setPageSize(model.pageSize); } }}
+            columns={[
+              { field: 'uuid', headerName: 'UUID', minWidth: 155, renderCell: ({ row, tabIndex }) =>
+                <CopyableUuid uuid={row.uuid} tabIndex={tabIndex}/> },
+              { field: 'name', headerName: t('nameLabel'), minWidth: 145, flex: 1, renderCell: ({ row, tabIndex }) =>
+                isCustomer ? <bdi>{row.name}</bdi> : <Button tabIndex={tabIndex} onClick={() => setSelected(row.uuid)}><bdi>{row.name}</bdi></Button> },
+              { field: 'phone', headerName: t('phone'), minWidth: 130, flex: 1, renderCell: ({ value }) => <bdi dir="ltr">{value || '—'}</bdi> },
+              { field: 'location', headerName: t('address'), minWidth: 130, flex: 1, valueFormatter: value => value || '—' },
+              { field: 'is_active', headerName: t('statusLabel'), width: 115, renderCell: ({ value }) =>
+                <Chip variant="outlined" size="small" label={t(value ? 'activeLabel' : 'inactiveLabel')}/> },
+              ...(isCustomer ? [{ field: 'actions', headerName: t('actionsLabel'), width: 115, align: 'right', headerAlign: 'right',
+                renderCell: ({ row, tabIndex }) => <Button size="small" tabIndex={tabIndex} startIcon={<VisibilityOutlined/>}
+                  aria-label={t('viewContact') + ' ' + row.name} onClick={() => setSelected(row.uuid)}>{t('viewContact')}</Button>,
+              } satisfies GridColDef<ContactData>] : []),
+            ]}/>
         )}
         <Dialog
           open={!!selected}
           fullWidth
-          maxWidth={section === 'statement' ? 'lg' : 'md'}
+          maxWidth="lg"
           slotProps={{
             paper: {
               sx: {
                 width: { xs: 'calc(100% - 24px)', sm: '100%' },
                 m: { xs: 1.5, sm: 4 },
                 borderRadius: '18px',
+                height: { xs: 'calc(100% - 24px)', sm: 'min(720px, calc(100% - 64px))' },
               },
             },
           }}
@@ -499,7 +275,7 @@ function Directory({
                     >
                       {manage && (
                         <>
-                          <ContactForm contact={contact} shop={shop} identity={identity} saved={saved} />
+                          <ContactForm directoryRole={role} contact={contact} shop={shop} identity={identity} saved={saved} />
                           {contact.is_active && (
                             <ActionDialog
                               title={t('financeDeactivate')}
@@ -597,75 +373,19 @@ function Directory({
             )}
             {contact && (
               <Stack spacing={2}>
-                <Box hidden={section !== 'details'}>
+                {section === 'details' && <ContactProfile contact={contact} identity={identity}/>}
+                <Box hidden={section === 'details'}>
                   <Stack spacing={2.5}>
-                    <Box
-                      component="dl"
-                      sx={{
-                        m: 0,
-                        '& > div': {
-                          display: 'grid',
-                          gridTemplateColumns: 'minmax(6rem, 30%) 1fr',
-                          gap: 2,
-                          py: 1.25,
-                          borderBottom: 1,
-                          borderColor: 'divider',
-                        },
-                      }}
-                    >
-                      {(
-                        [
-                          ['phone', contact.phone],
-                          ['address', contact.location],
-                          ['contactNotes', contact.notes],
-                          ['contactIdentity', identity && contact.identification],
-                        ] as const
-                      ).map(
-                        ([label, value]) =>
-                          (value || label === 'phone' || label === 'address') && (
-                            <Box key={label}>
-                              <Typography component="dt" variant="body2" color="text.secondary">
-                                {t(label)}
-                              </Typography>
-                              <Typography
-                                component="dd"
-                                variant="body2"
-                                sx={{
-                                  m: 0,
-                                  fontWeight: 500,
-                                  whiteSpace: 'pre-wrap',
-                                  overflowWrap: 'anywhere',
-                                }}
-                              >
-                                <bdi dir={label === 'phone' ? 'ltr' : 'auto'}>{value || '—'}</bdi>
-                              </Typography>
-                            </Box>
-                          ),
-                      )}
-                    </Box>
-                    {!!contact.likely_duplicate_uuids.length && (
-                      <Alert severity="warning">{t('contactDuplicate')}</Alert>
-                    )}
+                    {section === 'balances' && isCustomer && (opening ?? balanceHeader())}
+                    <ContactStatement
+                      section={section}
+                      path={path}
+                      revision={revision + ledgerRevision}
+                      canExport={grants.includes('report:read')}
+                    />
                   </Stack>
                 </Box>
-                <Box hidden={section === 'details'}>
-                  <ContactStatement
-                    section={section}
-                    path={path}
-                    revision={revision + ledgerRevision}
-                    canExport={grants.includes('report:read')}
-                  />
-                </Box>
-                {section === 'balances' &&
-                  contact.is_active &&
-                  owner &&
-                  grants.includes('opening_balance:create') && (
-                    <ContactOpening
-                      contact={contact}
-                      shopName={shopName}
-                      refresh={() => setLedgerRevision((v) => v + 1)}
-                    />
-                  )}
+                {!isCustomer && opening}
               </Stack>
             )}
           </DialogContent>

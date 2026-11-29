@@ -1,19 +1,21 @@
 import { downloadPrivate } from './downloadPrivate';
 import { AddRounded, EditOutlined, FileUploadOutlined, FileDownloadOutlined } from '@mui/icons-material';
 import { useState } from 'react';
-import { Checkbox, FormControlLabel, Box, Stack } from '@mui/material';
-import { ApiError, request } from '../../api/client';
+import { Box } from '@mui/material';
+import { request } from '../../api/client';
 import type { ContactCreateRequest, ContactData } from '../../api/generated';
 import { useAuthText } from '../auth/text';
 import { ActionDialog, Edit, WorkspaceField, WorkspaceFileField } from '../shared/WorkspaceForms';
 import { CopyableUuid } from '../shared/CopyableUuid';
 
 export function ContactForm({
+  directoryRole,
   contact,
   shop,
   identity,
   saved,
 }: {
+  directoryRole: 'customer' | 'agent';
   contact?: ContactData;
   shop: string;
   identity: boolean;
@@ -29,7 +31,7 @@ export function ContactForm({
   ] as const;
   return (
     <ActionDialog
-      title={t(contact ? 'editContact' : 'newContact')}
+      title={t(contact ? 'editContact' : directoryRole === 'agent' ? 'addAgent' : 'addCustomer')}
       primary={!contact}
       compact={!!contact}
       icon={contact ? <EditOutlined /> : <AddRounded />}
@@ -43,16 +45,18 @@ export function ContactForm({
             phone: value('phone') || null,
             location: value('location') || null,
             notes: value('notes') || null,
-            is_customer: !!contact?.is_customer || form.has('customer'),
-            is_agent: !!contact?.is_agent || form.has('agent'),
             ...(identity && { identification: value('identification') || null }),
-          } satisfies Omit<ContactCreateRequest, 'shop_uuid'>;
-          if (!data.is_customer && !data.is_agent) throw new ApiError(422, t('contactRoleRequired'));
+          } satisfies Partial<ContactCreateRequest>;
           const body = contact
             ? Object.fromEntries(
                 Object.entries(data).filter(([key, val]) => contact[key as keyof typeof data] !== val),
               )
-            : { ...data, shop_uuid: shop };
+            : {
+                ...data,
+                shop_uuid: shop,
+                is_customer: directoryRole === 'customer',
+                is_agent: directoryRole === 'agent',
+              } satisfies ContactCreateRequest;
           saved(
             await request<ContactData>(contact ? '/contacts/' + contact.uuid : '/contacts', {
               method: contact ? 'PATCH' : 'POST',
@@ -72,21 +76,6 @@ export function ContactForm({
             multiline={name === 'notes'}
           />
         ))}
-        <Stack direction="row">
-          {(['customer', 'agent'] as const).map((role) => (
-            <FormControlLabel
-              key={role}
-              label={t(role)}
-              control={
-                <Checkbox
-                  name={role}
-                  disabled={contact?.[`is_${role}`]}
-                  defaultChecked={contact?.[`is_${role}`] ?? role === 'customer'}
-                />
-              }
-            />
-          ))}
-        </Stack>
       </Edit>
     </ActionDialog>
   );

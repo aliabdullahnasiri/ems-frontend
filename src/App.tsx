@@ -1,3 +1,4 @@
+import { ExchangeIndex } from './components/exchange/ExchangeRoute';
 import { lazy, useEffect } from 'react';
 import { RouteSkeleton } from './components/shared/PageSkeleton';
 import { Route, Routes, Navigate, useLocation } from 'react-router-dom';
@@ -25,7 +26,10 @@ function App() {
  const { t } = useLocale();
  const text = useAuthText();
  const pageNames: Record<string, string> = {
-  '/contacts': text('contacts'),
+  '/exchanges/rates': text('rateHistory'),
+  '/exchanges/history': text('tradeHistory'),
+  '/customers': text('customersLabel'),
+  '/agents': text('agentsLabel'),
   '/dashboard': t('dashboard'),
   '/financial-setup/currencies': text('financeCurrencies'),
   '/financial-setup/cashboxes': text('financeCashboxes'),
@@ -41,6 +45,9 @@ function App() {
  }, [pageName]);
 
  return <PageLoading><Routes>
+ <Route path="/exchanges/new" element={<Navigate replace to="/exchanges/history?new=1"/>}/>
+ <Route path="/exchanges" element={<RequireAuth><ExchangeIndex/></RequireAuth>}/>
+ <Route path="/contacts" element={<Navigate to="/customers" replace/>}/>
  <Route path="/" element={<Navigate to="/dashboard" replace/>}/>
  {Object.keys(authPages).map(path=><Route key={path} path={path} element={<RouteSkeleton key={path} kind="auth" pathname={path}><AuthPage key={path}/></RouteSkeleton>}/>)}
  <Route path="/organizations" element={<RouteSkeleton kind="organizations"><RequireAuth><OrganizationPage/></RequireAuth></RouteSkeleton>}/>

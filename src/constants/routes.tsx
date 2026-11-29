@@ -1,5 +1,6 @@
+import { ExchangeRoute } from '../components/exchange/ExchangeRoute';
 import { ContactsRoute } from "../components/contacts/ContactsRoute";
-import { PeopleOutlined, AccountBalanceWalletOutlined, CurrencyExchangeOutlined, DashboardRounded, PointOfSaleOutlined, ReceiptLongOutlined } from "@mui/icons-material";
+import { ShowChartOutlined, BadgeOutlined, PeopleOutlined, AccountBalanceWalletOutlined, CurrencyExchangeOutlined, DashboardRounded, PointOfSaleOutlined, ReceiptLongOutlined } from "@mui/icons-material";
 
 import type { AuthKey } from "../components/auth/text";
 import { FinanceRoute } from "../components/shared/FinanceRoute";
@@ -37,8 +38,16 @@ export const routes: RouteGroup[] = [{
   layout: "dashboard",
   pages: [
     { label: "Dashboard", path: "/dashboard", icon: DashboardRounded, element: <ShellHome /> },
-    { label: "Customers and agents", labelKey: "contacts", path: "/contacts", icon: PeopleOutlined, permissions: ["contact:read"],
-      element: <ContactsRoute/> },
+    { label: "Exchange counter", labelKey: "exchangeCounter", icon: CurrencyExchangeOutlined, children: [
+      { label: "Rate history", labelKey: "rateHistory", path: "/exchanges/rates", icon: ShowChartOutlined,
+        anyPermission: ["exchange:read", "settings:update"], element: <ExchangeRoute section="rateHistory"/> },
+      { label: "Exchange history", labelKey: "tradeHistory", path: "/exchanges/history", icon: ReceiptLongOutlined,
+        anyPermission: ["exchange:read", "exchange:create"], element: <ExchangeRoute section="tradeHistory"/> },
+    ] },
+    { label: "Customers", labelKey: "customersLabel", path: "/customers", icon: PeopleOutlined, permissions: ["contact:read"],
+      element: <ContactsRoute role="customer"/> },
+    { label: "Agents", labelKey: "agentsLabel", path: "/agents", icon: BadgeOutlined, permissions: ["contact:read"],
+      element: <ContactsRoute role="agent"/> },
     { label: "Financial setup", labelKey: "financeSetup", icon: AccountBalanceWalletOutlined, children: financePages.map(page => ({
       ...page,
       element: <FinanceRoute section={page.section}/>,

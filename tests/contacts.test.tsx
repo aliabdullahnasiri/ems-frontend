@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import ContactsPage from '../src/components/contacts/ContactsPage';
+import { MemoryRouter } from 'react-router-dom';
 import { ContactOpening } from '../src/components/contacts/ContactOpening';
 import { ContactForm, IdentityFiles } from '../src/components/contacts/ContactForms';
 
@@ -31,7 +32,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('inactive dual-role accounts retain gross original-currency history and private fields stay hidden', async () => {
+test.each(['customer', 'agent'] as const)('%s directory retains dual-role history and hides private fields', async (role) => {
   const balances = [
     { role: 'agent', currency: 'USD', receivable: '0.00', payable: '250.00' },
     { role: 'customer', currency: 'USD', receivable: '200.00', payable: '10.00' },
@@ -71,11 +72,13 @@ test('inactive dual-role accounts retain gross original-currency history and pri
     throw Error(url);
   });
   vi.stubGlobal('fetch', fetcher);
-  render(<ContactsPage />);
+  render(<MemoryRouter><ContactsPage role={role} /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Advanced filters' }));
   const search = await screen.findByRole('searchbox');
   fireEvent.change(search, { target: { value: '۰۷۰' } });
-  fireEvent.click(await screen.findByRole('button', { name: 'Farida' }));
-  const current = within(await screen.findByRole('table', { name: 'Current balances' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  fireEvent.click(await screen.findByRole('button', { name: role === 'customer' ? 'View Farida' : 'Farida' }));
+  const current = within(await screen.findByRole('grid', { name: 'Current balances' }));
   expect(current.getByRole('row', { name: 'Customer USD 200.00 10.00' })).toBeTruthy();
   expect(current.getByRole('row', { name: 'Agent USD 0.00 250.00' })).toBeTruthy();
   const summary = within(screen.getByRole('heading', { name: 'Farida' }).parentElement!);
@@ -91,13 +94,21 @@ test('inactive dual-role accounts retain gross original-currency history and pri
   ]) {
     expect(screen.queryByRole('button', { name })).toBeNull();
   }
+  fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+  const profile = within(screen.getByRole('tabpanel'));
+  expect(profile.getByRole('heading', { name: 'Contact information' })).toBeTruthy();
+  expect(profile.getByText('No notes recorded.')).toBeTruthy();
+  expect(profile.queryByText('Identification')).toBeNull();
+  expect(profile.queryByText('restricted')).toBeNull();
   fireEvent.click(screen.getByRole('tab', { name: 'Statement' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Advanced filters' }));
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Currency' }));
   fireEvent.click(await screen.findByRole('option', { name: 'USD' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
   expect(await screen.findByText('250.00 USD')).toBeTruthy();
   expect(screen.queryByText('1.00 AFN')).toBeNull();
   expect(
-    fetcher.mock.calls.some(([url]) => new URL(url, 'http://localhost').searchParams.get('search') === '۰۷۰'),
+    fetcher.mock.calls.some(([url]) => new URL(url, 'http://localhost').searchParams.get('search') === '۰۷۰' && new URL(url, 'http://localhost').searchParams.get('role') === role),
   ).toBe(true);
   const dialog = within(
     screen.getByRole('dialog', {
@@ -107,21 +118,21 @@ test('inactive dual-role accounts retain gross original-currency history and pri
   );
   expect(dialog.getByRole('heading', { name: 'Farida', level: 3 })).toBeTruthy();
   fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
-  expect(((await screen.findByRole('searchbox')) as HTMLInputElement).value).toBe('۰۷۰');
-  expect(screen.getByRole('button', { name: 'Farida' })).toBeTruthy();
-});
+  expect(await screen.findByText('۰۷۰')).toBeTruthy();
+  expect(await screen.findByRole('button', { name: role === 'customer' ? 'View Farida' : 'Farida' })).toBeTruthy();
+}, 15000);
 
-test('creating a dual-role contact omits restricted identification', async () => {
+test.each(['customer', 'agent'] as const)('creating a %s uses its directory role and omits restricted identification', async (role) => {
   const fetcher = vi.fn<(url: string, options: RequestInit) => Promise<Response>>(async () =>
     envelope(contact),
   );
   vi.stubGlobal('fetch', fetcher);
   const saved = vi.fn();
-  render(<ContactForm shop={shop.uuid} identity={false} saved={saved} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Add contact' }));
+  render(<ContactForm directoryRole={role} shop={shop.uuid} identity={false} saved={saved} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Add ' + role }));
   const form = within(await screen.findByRole('dialog'));
   fireEvent.change(form.getByLabelText(/Name/), { target: { value: ' Farida ' } });
-  fireEvent.click(form.getByLabelText('Agent'));
+  expect(form.queryByRole('checkbox')).toBeNull();
   fireEvent.click(form.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(saved).toHaveBeenCalled());
   expect(JSON.parse(String(fetcher.mock.calls[0][1].body))).toEqual({
@@ -130,8 +141,8 @@ test('creating a dual-role contact omits restricted identification', async () =>
     phone: null,
     location: null,
     notes: null,
-    is_customer: true,
-    is_agent: true,
+    is_customer: role === 'customer',
+    is_agent: role === 'agent',
   });
 });
 
@@ -170,10 +181,8 @@ test('owner reviews contact role, debt direction, currency and exact amounts bef
   render(<ContactOpening contact={{ ...contact, is_active: true }} shopName="Kabul" refresh={refresh} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Post opening balance' }));
   let form = within(await screen.findByRole('dialog'));
-  fireEvent.mouseDown(form.getByRole('combobox', { name: 'Roles' }));
-  fireEvent.click(await screen.findByRole('option', { name: 'Agent' }));
-  fireEvent.mouseDown(form.getByRole('combobox', { name: 'Debt direction' }));
-  fireEvent.click(await screen.findByRole('option', { name: 'We owe' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Agent' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'We owe' }));
   fireEvent.change(form.getByLabelText(/Original amount/), { target: { value: '۱۲٫۳' } });
   fireEvent.change(form.getByLabelText(/AFN carrying value/), { target: { value: '850' } });
   fireEvent.change(form.getByLabelText(/Reason/), { target: { value: 'Prior debt' } });

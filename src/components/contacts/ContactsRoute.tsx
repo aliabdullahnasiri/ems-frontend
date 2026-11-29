@@ -3,10 +3,10 @@ import { RequestState } from '../shared/Contracts';
 
 const ContactsPage = lazy(() => import('./ContactsPage'));
 
-export function ContactsRoute() {
+export function ContactsRoute({ role }: { role: 'customer' | 'agent' }) {
   return (
     <Suspense fallback={<RequestState loading />}>
-      <ContactsPage />
+      <ContactsPage key={role} role={role} />
     </Suspense>
   );
 }
