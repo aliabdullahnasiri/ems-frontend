@@ -4,15 +4,15 @@ import {
  FormControlLabel, Stack,
 } from '@mui/material';
 import { ApiError, financialIntent } from '../../api/client';
-import type { ContactOpeningRequest, EntryData, OpeningBalanceRequest, ReversalRequest } from '../../api/generated';
+import type { ContactOpeningRequest, EntryData, ExchangeCreateRequest, OpeningBalanceRequest, ReversalRequest } from '../../api/generated';
 import { useAuthText } from '../auth/text';
 import { ModalHeader } from './WorkspaceForms';
 
-type Posting = ContactOpeningRequest | OpeningBalanceRequest | ReversalRequest;
+type Posting = ContactOpeningRequest | OpeningBalanceRequest | ExchangeCreateRequest | ReversalRequest;
 
-export function FinancialPosting({ path, payload, title, children, close, posted }: {
+export function FinancialPosting<Result = EntryData>({ approvalLabel, description, path, payload, title, children, close, posted }: {
  path: string; payload: Posting; title: string; children: ReactNode;
- close: () => void; posted: (entry: EntryData) => void;
+ approvalLabel?: string; description?: string; close: () => void; posted: (entry: Result) => void;
 }) {
  const t = useAuthText();
  const [approved, setApproved] = useState(false);
@@ -28,7 +28,7 @@ export function FinancialPosting({ path, payload, title, children, close, posted
   setError('');
   try {
    intent.current ??= financialIntent(path, payload);
-   posted(await intent.current.submit<EntryData>());
+   posted(await intent.current.submit<Result>());
   } catch (failure) {
    const retry = !(failure instanceof ApiError) || failure.status === 0 || failure.status >= 500 ||
     [408, 425, 429].includes(failure.status);
@@ -41,11 +41,11 @@ export function FinancialPosting({ path, payload, title, children, close, posted
  }
  const blocked = busy || uncertain;
  return <Dialog open fullWidth maxWidth="sm" aria-labelledby="financial-review-title" aria-describedby="financial-review-title-description" onClose={blocked ? undefined : close}>
-  <ModalHeader id="financial-review-title" title={title} description={t('financePostingDescription')} closeDisabled={blocked} onClose={close}/>
+  <ModalHeader id="financial-review-title" title={title} description={description ?? t('financePostingDescription')} closeDisabled={blocked} onClose={close}/>
   <DialogContent>
    <Stack spacing={2}>
     {children}
-    <FormControlLabel label={t('financeApprove')} control={
+    <FormControlLabel label={approvalLabel ?? t('financeApprove')} control={
      <Checkbox checked={approved} disabled={blocked} onChange={event => setApproved(event.target.checked)}/>
     }/>
     {error && <Alert severity="error">{error}</Alert>}
