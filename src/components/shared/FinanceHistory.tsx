@@ -1,12 +1,16 @@
 import { createPortal } from 'react-dom';
 import { useState } from 'react';
-import { Alert, Box, Button, DialogContent, Stack, Typography } from '@mui/material';
+import {
+ Alert, Box, Button, DialogActions, DialogContent, Stack, Table, TableBody, TableCell,
+ TableContainer, TableHead, TableRow,
+} from '@mui/material';
 import { ReceiptLongOutlined } from '@mui/icons-material';
 import type { CurrencyData, EntryData } from '../../api/generated';
 import { useAuthText } from '../auth/text';
 import { useLocale } from '../../i18n/locale';
 import { CopyableUuid } from './CopyableUuid';
 import { RequestState } from './Contracts';
+import { FinanceSummary } from './FinanceSummary';
 import { TableFilters, type FilterField } from './TableFilters';
 import { useResource } from './useResource';
 import { ActionDialog, Edit, WorkspaceField } from './WorkspaceForms';
@@ -58,27 +62,70 @@ export function FinanceHistory({ path, shopId, currencies, revision, reverse, re
     { field: 'created_at', headerName: t('financeDay'), minWidth: 165, flex: 1, sortable: false,
      valueFormatter: (value: string) => Number.isFinite(Date.parse(value)) ? timestamp.format(new Date(value)) : value },
     { field: 'actions', headerName: t('financeDetails'), width: 90, sortable: false,
-     renderCell: ({ row, tabIndex }) => <ActionDialog compact tabIndex={tabIndex} title={t('financeEntry') + ' #' + row.id} icon={<ReceiptLongOutlined/>}>
-      <DialogContent>
-       <Stack spacing={2} sx={{ minWidth: 0 }}>
-        <Typography variant="subtitle1">{description(row)}</Typography>
-        <Typography variant="body2">{t('financeActor')} <bdi>{row.user_id}</bdi></Typography>
-        <Typography variant="body2" dir="auto" sx={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{row.reason}</Typography>
-        <WorkspaceTable label={t('financeEntry') + ' ' + row.id} renderHeader={() => null}
-         rows={row.lines.map((line, index) => ({ ...line, uuid: String(index) }))} columns={[
-          { field: 'account_code', headerName: t('financeAccount'), minWidth: 110, flex: 1 },
-          { field: 'currency', headerName: t('financeCurrency'), width: 90 },
-          { field: 'amount', headerName: t('financeAmount'), minWidth: 115, flex: 1, sortable: false },
-          { field: 'book_afn', headerName: t('financeBook'), minWidth: 120, flex: 1, sortable: false },
-         ]}/>
-        {reverse && row.action === 'opening_balance:create' && row.reversal_of_id === null && !linked.has(row.id) && !reversed.has(row.id) &&
-         <Box><ActionDialog title={t('financeReverse')} destructive>
-          <Edit title={t('financeReview')} save={async form => reverse(row, String(form.get('reason')).trim())}>
-           <WorkspaceField name="reason" label={t('financeReason')} required multiline maxLength={500}/>
-          </Edit>
-         </ActionDialog></Box>}
+     renderCell: ({ row, tabIndex }) => <ActionDialog compact tabIndex={tabIndex} title={t('financeEntry') + ' #' + row.id}
+      icon={<ReceiptLongOutlined/>}>
+      <DialogContent sx={{ px: { xs: 1, sm: 3 }, pt: 1 }}>
+       <Stack spacing={2}>
+        <FinanceSummary inline heading="h3" name={description(row)} icon={<ReceiptLongOutlined fontSize="small"/>}
+         details={<Box component="dl" sx={theme => ({
+          display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', rowGap: .5,
+          columnGap: 1.5, m: 0, minWidth: 0, flex: { xs: '1 0 100%', sm: '1 1 0%' },
+          typography: 'body2', fontSize: '0.8125rem',
+          '& > div': {
+           display: 'flex', alignItems: 'baseline', gap: .75, minWidth: 0,
+           borderInlineStart: { sm: '1px solid ' + theme.palette.divider },
+           paddingInlineStart: { sm: theme.spacing(1.5) },
+          },
+          '& dt': { color: 'text.secondary', flexShrink: 0 },
+          '& dd': { m: 0, minWidth: 0, overflowWrap: 'anywhere' },
+         })}>
+          <Box>
+           <dt>{t('financeActor')}</dt>
+           <dd><bdi dir="ltr" style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>#{row.user_id}</bdi></dd>
+          </Box>
+          {row.reason && <Box sx={{ flex: '1 1 9ch' }}>
+           <dt>{t('financeReason')}</dt>
+           <dd><bdi dir="auto" style={{ whiteSpace: 'pre-wrap' }}>{row.reason}</bdi></dd>
+          </Box>}
+         </Box>}/>
+        <TableContainer sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>
+         <Table size="small" aria-label={t('financeEntry') + ' ' + row.id} sx={{
+          tableLayout: 'fixed',
+          '& .MuiTableCell-root': { px: { xs: .5, sm: 1.5 }, py: 1.25, overflowWrap: 'anywhere', borderColor: 'divider' },
+          '& .MuiTableCell-head': { bgcolor: 'action.hover', fontSize: '0.8125rem', fontWeight: 600 },
+          '& tbody tr:last-of-type > *': { borderBottom: 0 },
+         }}>
+          <TableHead>
+           <TableRow>
+            <TableCell scope="col" sx={{ width: { xs: '22%', sm: '29%' } }}>{t('financeAccount')}</TableCell>
+            <TableCell scope="col" sx={{ width: { xs: '16%', sm: '17%' } }}>{t('financeCurrency')}</TableCell>
+            <TableCell scope="col" sx={{ width: { xs: '31%', sm: '27%' }, textAlign: 'end' }}>{t('financeAmount')}</TableCell>
+            <TableCell scope="col" sx={{ width: { xs: '31%', sm: '27%' }, textAlign: 'end' }}>{t('financeBook')}</TableCell>
+           </TableRow>
+          </TableHead>
+          <TableBody sx={{
+           fontVariantNumeric: 'tabular-nums',
+           '& .MuiTableCell-root': { fontSize: { xs: '0.8125rem', sm: '0.875rem' } },
+          }}>
+           {row.lines.map((line, index) => <TableRow key={line.account_id + '-' + index}>
+            <TableCell component="th" scope="row"><bdi>{line.account_code}</bdi></TableCell>
+            <TableCell><bdi>{line.currency}</bdi></TableCell>
+            <TableCell sx={{ textAlign: 'end' }}><bdi dir="ltr">{line.amount}</bdi></TableCell>
+            <TableCell sx={{ textAlign: 'end' }}><bdi dir="ltr">{line.book_afn}</bdi></TableCell>
+           </TableRow>)}
+          </TableBody>
+         </Table>
+        </TableContainer>
        </Stack>
       </DialogContent>
+      {reverse && row.action === 'opening_balance:create' && row.reversal_of_id === null && !linked.has(row.id) && !reversed.has(row.id) &&
+       <DialogActions sx={{ px: 3, py: 2, borderTop: 1, borderColor: 'divider' }}>
+        <ActionDialog title={t('financeReverse')} destructive>
+         <Edit title={t('financeReview')} save={async form => reverse(row, String(form.get('reason')).trim())}>
+          <WorkspaceField name="reason" label={t('financeReason')} required multiline maxLength={500}/>
+         </Edit>
+        </ActionDialog>
+       </DialogActions>}
      </ActionDialog> },
    ]}/>
   {(page > 0 || (entries?.data?.length ?? 0) > pageSize) && <Stack component="nav" aria-label={label} direction="row" spacing={1} sx={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
