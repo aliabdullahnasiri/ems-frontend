@@ -1,8 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useState } from 'react';
 import {
- Alert, Box, Button, DialogActions, DialogContent, Stack, Table, TableBody, TableCell,
- TableContainer, TableHead, TableRow,
+ Alert, Box, Button, DialogActions, DialogContent, Stack,
 } from '@mui/material';
 import { ReceiptLongOutlined } from '@mui/icons-material';
 import type { CurrencyData, EntryData } from '../../api/generated';
@@ -16,7 +15,7 @@ import { useResource } from './useResource';
 import { ActionDialog, Edit, WorkspaceField } from './WorkspaceForms';
 import { WorkspaceTable } from './WorkspaceTable';
 
-const pageSize = 25;
+
 
 export function FinanceHistory({ path, shopId, currencies, revision, reverse, reversed, filterTarget }: {
  filterTarget?: HTMLElement | null;
@@ -26,7 +25,8 @@ export function FinanceHistory({ path, shopId, currencies, revision, reverse, re
  const t = useAuthText();
  const { locale } = useLocale();
  const [filter, setFilter] = useState<Record<string, string>>({});
- const [page, setPage] = useState(0);
+ const [pagination, setPagination] = useState({ page: 0, pageSize: 25 });
+  const { page, pageSize } = pagination;
  const [retry, setRetry] = useState(0);
  const label = t(path === '/ledger/entries' ? 'financeHistory' : 'financeMovements');
  const query = new URLSearchParams({ shop_id: String(shopId), offset: String(page * pageSize), limit: String(pageSize + 1) });
@@ -40,11 +40,11 @@ export function FinanceHistory({ path, shopId, currencies, revision, reverse, re
   ? t('financeReversalOf').replace('{id}', String(entry.reversal_of_id))
   : entry.action === 'opening_balance:create' ? t('financeOpeningEntry') : entry.action;
  return <Stack spacing={2}>
-  <WorkspaceTable label={label} rows={rows} externalPageSize={pageSize}
+  <WorkspaceTable label={label} rows={rows} serverPagination={{ model: pagination, onChange: setPagination, hasNextPage: (entries?.data?.length ?? 0) > pageSize }}
    fallback={entries?.error ? <Alert severity="error" action={<Button color="inherit" onClick={() => setRetry(value => value + 1)}>{t('retry')}</Button>}>{entries.error}</Alert> : <RequestState loading/>}
    renderHeader={() => {
     const filters = <TableFilters advanced label={label} values={filter}
-    onChange={values => { setFilter(values); setPage(0); }}
+    onChange={values => { setFilter(values); setPagination(current => ({ ...current, page: 0 })); }}
     fields={[
      { key: 'day', type: 'date', label: t('financeDay') },
      ...(currencies.length ? [{
@@ -88,34 +88,16 @@ export function FinanceHistory({ path, shopId, currencies, revision, reverse, re
            <dd><bdi dir="auto" style={{ whiteSpace: 'pre-wrap' }}>{row.reason}</bdi></dd>
           </Box>}
          </Box>}/>
-        <TableContainer sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>
-         <Table size="small" aria-label={t('financeEntry') + ' ' + row.id} sx={{
-          tableLayout: 'fixed',
-          '& .MuiTableCell-root': { px: { xs: .5, sm: 1.5 }, py: 1.25, overflowWrap: 'anywhere', borderColor: 'divider' },
-          '& .MuiTableCell-head': { bgcolor: 'action.hover', fontSize: '0.8125rem', fontWeight: 600 },
-          '& tbody tr:last-of-type > *': { borderBottom: 0 },
-         }}>
-          <TableHead>
-           <TableRow>
-            <TableCell scope="col" sx={{ width: { xs: '22%', sm: '29%' } }}>{t('financeAccount')}</TableCell>
-            <TableCell scope="col" sx={{ width: { xs: '16%', sm: '17%' } }}>{t('financeCurrency')}</TableCell>
-            <TableCell scope="col" sx={{ width: { xs: '31%', sm: '27%' }, textAlign: 'end' }}>{t('financeAmount')}</TableCell>
-            <TableCell scope="col" sx={{ width: { xs: '31%', sm: '27%' }, textAlign: 'end' }}>{t('financeBook')}</TableCell>
-           </TableRow>
-          </TableHead>
-          <TableBody sx={{
-           fontVariantNumeric: 'tabular-nums',
-           '& .MuiTableCell-root': { fontSize: { xs: '0.8125rem', sm: '0.875rem' } },
-          }}>
-           {row.lines.map((line, index) => <TableRow key={line.account_id + '-' + index}>
-            <TableCell component="th" scope="row"><bdi>{line.account_code}</bdi></TableCell>
-            <TableCell><bdi>{line.currency}</bdi></TableCell>
-            <TableCell sx={{ textAlign: 'end' }}><bdi dir="ltr">{line.amount}</bdi></TableCell>
-            <TableCell sx={{ textAlign: 'end' }}><bdi dir="ltr">{line.book_afn}</bdi></TableCell>
-           </TableRow>)}
-          </TableBody>
-         </Table>
-        </TableContainer>
+        <WorkspaceTable compact label={t('financeEntry') + ' ' + row.id}
+          rows={row.lines.map((line, index) => ({ ...line, uuid: row.uuid + ':' + index }))}
+          columns={[
+            { field: 'account_code', headerName: t('financeAccount'), minWidth: 140, flex: 1 },
+            { field: 'currency', headerName: t('financeCurrency'), minWidth: 90, flex: 1 },
+            { field: 'amount', headerName: t('financeAmount'), type: 'number', minWidth: 115, flex: 1,
+              renderCell: ({ value }) => <bdi dir="ltr">{value}</bdi> },
+            { field: 'book_afn', headerName: t('financeBook'), type: 'number', minWidth: 145, flex: 1,
+              renderCell: ({ value }) => <bdi dir="ltr">{value}</bdi> },
+          ]}/>
        </Stack>
       </DialogContent>
       {reverse && row.action === 'opening_balance:create' && row.reversal_of_id === null && !linked.has(row.id) && !reversed.has(row.id) &&
@@ -128,9 +110,5 @@ export function FinanceHistory({ path, shopId, currencies, revision, reverse, re
        </DialogActions>}
      </ActionDialog> },
    ]}/>
-  {(page > 0 || (entries?.data?.length ?? 0) > pageSize) && <Stack component="nav" aria-label={label} direction="row" spacing={1} sx={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-   <Button disabled={page === 0} onClick={() => setPage(value => value - 1)}>{t('financePrevious')}</Button>
-   <Button disabled={(entries?.data?.length ?? 0) <= pageSize} onClick={() => setPage(value => value + 1)}>{t('financeNext')}</Button>
-  </Stack>}
  </Stack>;
 }
