@@ -59,7 +59,7 @@ export function AuthForm({fields, onSubmit, label = 'submit', success = 'done', 
  })}
  {fields.some(field => field.type === 'hidden' && validation[field.name]) && <Alert severity="error">{t('missingLinkToken')}</Alert>}
  {footer}
- {terms && <FormControlLabel sx={{ alignItems: 'center', mx: 0, gap: .5, '& .MuiFormControlLabel-label': { fontSize: '0.875rem', lineHeight: 1.6 }, '& .MuiCheckbox-root': { minWidth: 44, minHeight: 44, p: 1.25, borderRadius: '10px' } }} control={<Checkbox onChange={() => setTermsError(false)} name="accept_terms" required disabled={busy}/>} label={t('accept_terms')}/>}
+ {terms && <FormControlLabel control={<Checkbox onChange={() => setTermsError(false)} name="accept_terms" required disabled={busy}/>} label={t('accept_terms')}/>}
  {termsError && <Alert severity="error">{t('requiredTerms')}</Alert>}
  {error != null && <Alert severity="error">{error instanceof Error ? error.message : t('retry')}</Alert>}
  {done && <Alert severity="success">{t(success)}</Alert>}
