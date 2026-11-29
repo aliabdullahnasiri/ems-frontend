@@ -135,7 +135,7 @@ test('staff see paginated cash movements with currency filters and no owner acti
  expect(fetcher.mock.calls.some(([url]) => url.includes('currency_id=9'))).toBe(false);
  fireEvent.click(filters.getByRole('button', { name: 'Apply filters' }));
  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => url.includes('currency_id=9'))).toBe(true));
- fireEvent.click(within(await screen.findByRole('navigation', { name: 'Cash movements' })).getByRole('button', { name: 'Next page' }));
+ fireEvent.click(await screen.findByRole('button', { name: 'Next page' }));
  await screen.findByRole('button', { name: /Entry #125/ });
  expect(fetcher.mock.calls.some(([url]) => url.includes('offset=25') && url.includes('currency_id=9'))).toBe(true);
  fireEvent.click(within(screen.getByRole('group', { name: 'Cash movements' })).getByRole('button', { name: 'Advanced filters' }));
@@ -146,4 +146,24 @@ test('staff see paginated cash movements with currency filters and no owner acti
  expect(fetcher.mock.calls.at(-1)?.[0]).toContain('offset=0');
  expect(fetcher.mock.calls.at(-1)?.[0]).not.toContain('currency_id=');
 
+});
+
+test.each([true, false])('cashbox switch submits the opposite of its saved status %s', async initial => {
+ let saved: boolean | undefined;
+ vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+  if (init?.method === 'PATCH') {
+   saved = JSON.parse(String(init.body)).is_active;
+   return envelope({ ...box, is_active: saved });
+  }
+  if (url.includes('/cashboxes')) return envelope([{ ...box, is_active: saved ?? initial }]);
+  return envelope([]);
+ });
+ render(<FinancialSetup section="cashboxes" shop={shop} grants={['settings:read', 'cashbox:read', 'cashbox:manage']} owner/>);
+ fireEvent.click(await screen.findByRole('button', { name: 'Edit cashbox' }));
+ const dialog = within(await screen.findByRole('dialog'));
+ const toggle = dialog.getByLabelText('Active') as HTMLInputElement;
+ expect(toggle.checked).toBe(initial);
+ fireEvent.click(toggle);
+ fireEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+ await waitFor(() => expect(saved).toBe(!initial));
 });
