@@ -21,7 +21,7 @@ The navbar already implements a working Ctrl/Cmd+K page palette.
 - Heading scale: 36, 30, 26, 24, 20, 18 px; body: 15 px; small: 13 px.
 - Surfaces: 16 px corners, a subtle border, no decorative gradients or repeated shadows.
 - Inputs/buttons: 10 px corners; visible focus; floating labels; no required asterisks.
-- UUIDs outside tables use small outlined badges matching status chips and copy the full UUID when clicked. Preserve the existing UUID styles inside tables.
+- UUIDs outside tables and record-picker menus use small outlined badges matching status chips and copy the full UUID when clicked. Preserve the existing UUID styles inside tables.
 
 ## Workspace composition
 
@@ -37,6 +37,16 @@ Review: avoid a generic dashboard card grid. The existing home is an account/wor
 shell, so use real account and organization data with grouped rows rather than dummy
 metrics. Keep global navigation flat, and use motion only to explain interaction.
 
+## Customers and agents
+
+- Give Customers and Agents separate sidebar entries and routes. Redirect the old contacts route to Customers. Both directories use the Currencies page layout with a working-shop summary, advanced filters, a role-specific add action, and a paginated table.
+- Assign new contacts the role of the directory they are added from. The add and edit forms omit role checkboxes. Editing preserves existing roles, and contacts with both roles appear in both directories.
+- Open contact details in a single dialog that keeps its dimensions across Current balances, Statement, and Details. Scroll long content inside the dialog.
+- Group phone, address, and permitted identification in a single contact profile. Keep the copyable UUID in its heading and give multiline notes a separate reading area that stacks below the fields on mobile.
+- Use a rounded Statement header card with the title, description, and actions. Give the title and description an 8 px gap and use a 28 px card radius. Place the movements table below the card without a separate visible heading, and let the table scroll horizontally on narrow screens.
+- In the customer Current balances tab, use the same rounded summary card, with a wallet icon, a short description, and the Post opening balance action. Place posting feedback and the balances table below it.
+- Put From, To, and Currency in the Statement's Advanced filters dialog. Keep CSV download beside Advanced filters. CSV export includes all currencies for the applied date range.
+
 ## Motion
 
 Use 120 ms for press feedback, 160–180 ms for control states, and 220–240 ms for
@@ -44,3 +54,33 @@ page panels and overlays. Page panels enter together once the skeleton finishes;
 menus, dialogs, collapses, inputs, checkboxes and feedback respond to interactions.
 Do not animate static copy or add idle loops. Reduced-motion preferences disable
 transforms and shorten both CSS and JavaScript transition durations.
+
+### Table pagination and record selection
+
+Ledger entries, cash movements, and trade history use API pagination. Each request includes the active filters, an offset, and one extra row to determine whether another page exists. Changing a filter or page size returns to the first page. A trailing plus in the displayed range means more records are available. Server-paged grids preserve the API ordering. Tables backed by complete collections, including rate history, filter and sort all available rows before paginating locally.
+
+Opening balances and exchange forms use a searchable record picker for currencies, cashboxes, and customers. Operators can search by display label, ID, or the UUID shown below the label. Arrow keys navigate matching records and Enter selects one. Only selected identifiers enter the form payload. Role and permission assignments use the same option rows with selection indicators and removable chips. User UUID entry remains available for invitations because the API exposes no searchable username directory.
+
+Opening trade-history filters loads the permitted cashier, contact, and currency directories on demand. Filters also accept a positive numeric ID for historical records. Joining an organization, adding a member, opening a shop without directory access, and retrieving a private file retain validated identifier entry when no searchable directory is available.
+
+Center resting autocomplete labels vertically within the outlined input. Focused and populated fields float the label into the outline. Helper and validation text occupy a separate row. Record-picker menus have a 6 px gap from the input, including when they open above it. Each option has a leading icon, a title, and a secondary description. Currency options show the localized currency name directly beneath the title. When a description and UUID are both present, a middle dot separates the description from the first 12 characters of the UUID in plain text. The full UUID is available on hover and in search. The input opens on click or keyboard navigation and has no trailing clear or dropdown icons.
+
+All tabular records use the shared MUI X DataGrid, including directory lists, statement movements, balance summaries, and ledger entry lines. Compact detail grids keep the shared column headers and empty state and show pagination when the rows exceed one page. API-paged grids preserve the endpoint ordering and apply filters across the full result set.
+
+## Exchange history
+
+Place the primary New exchange button beside Advanced filters. It opens the exchange form in a dialog with Review quote below the final field. Successful posting opens the receipt and refreshes the history using the current filters.
+
+## Form choices and spacing
+
+| Input | Control | Used in |
+| --- | --- | --- |
+| On or off | Labeled switch | Cashbox Active status |
+| Consent or optional participation | Checkbox | Financial posting approval, credit terms, registration terms |
+| Mutually exclusive short choices | Toggle buttons with one selection | Buy or sell, opening-balance role, debt direction |
+| Status filter | All statuses, Active, Inactive toggles | Customer, agent, and currency filters |
+| Record or language selection | Searchable picker | Currency, cashbox, customer, and shop language |
+
+Keep 12 px between a switch or checkbox and its label. The whole labeled row is clickable and at least 44 px tall. Align the control with the surrounding fields and allow long labels to wrap in either text direction.
+
+In edit dialogs, keep 20 px between fields and align the content and footer to the same horizontal inset. Use 16 px on phones and 24 px from the small-screen breakpoint upward.
