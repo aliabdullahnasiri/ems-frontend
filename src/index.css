@@ -1,2 +1,8 @@
 :focus-visible { outline: 3px solid #256ae0; outline-offset: 3px; }
 @media print { body * { visibility: hidden; } .receipt, .receipt * { visibility: visible; } .receipt { position: absolute; inset: 0; color: black; background: white; } }
+
+@media print {
+  body:has(.exchange-receipt) > #root,
+  .MuiDialog-root:has(.exchange-receipt) .MuiDialogActions-root { display: none; }
+  body:has(.exchange-receipt) { overflow: visible !important; }
+}
