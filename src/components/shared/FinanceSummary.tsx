@@ -2,13 +2,13 @@ import type { ReactNode } from 'react';
 import { Box, Stack, Typography } from '@mui/material';
 import { useLocale } from '../../i18n/locale';
 
-export function FinanceSummary({ label, name, icon, details, action, heading = 'h2', inline = false }: {
+export function FinanceSummary({ label, name, icon, details, action, heading = 'h2', inline = false, borderRadius = '24px' }: {
  label?: string; name: string; icon: ReactNode; details?: ReactNode; action?: ReactNode;
- heading?: 'h2' | 'h3'; inline?: boolean;
+ heading?: 'h2' | 'h3'; inline?: boolean; borderRadius?: string;
 }) {
  const { direction } = useLocale();
  return <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={theme => ({
-  p: 2, borderRadius: '24px', bgcolor: 'action.hover', alignItems: { sm: 'center' },
+  p: 2, borderRadius, bgcolor: 'action.hover', alignItems: { sm: 'center' },
   ...(inline && {
    px: { xs: 1.5, sm: 2 }, py: 1.25, border: 1, borderColor: 'divider', borderRadius: 1,
    bgcolor: theme.palette.mode === 'dark' ? 'action.hover' : '#f7f7f8',
