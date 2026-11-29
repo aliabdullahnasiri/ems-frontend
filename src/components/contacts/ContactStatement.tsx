@@ -1,25 +1,25 @@
+import { WorkspaceTable } from '../shared/WorkspaceTable';
 import { useEffect, useState } from 'react';
 import {
   Alert,
   Button,
-  MenuItem,
+  Box,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TextField,
   Typography,
 } from '@mui/material';
-import type { ContactBalanceData, ContactStatementData } from '../../api/generated';
+import type { ContactBalanceData, ContactMovementData, ContactStatementData } from '../../api/generated';
 import { request } from '../../api/client';
 import { useAuthText } from '../auth/text';
 import { useLocale } from '../../i18n/locale';
-import { DateFilters, PaginatedTable, RequestState } from '../shared/Contracts';
+import { RequestState } from '../shared/Contracts';
+import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
+import { FinanceSummary } from '../shared/FinanceSummary';
+import { TableFilters } from '../shared/TableFilters';
 import { useResource } from '../shared/useResource';
 import { downloadPrivate } from './downloadPrivate';
+
+const balanceId = (row: ContactBalanceData) => row.role + ':' + row.currency;
+const movementId = (row: ContactMovementData) => row.line_id;
 
 function Balances({
   title,
@@ -33,58 +33,16 @@ function Balances({
   const t = useAuthText();
   return (
     <div>
-      <>
-        {showTitle && (
-          <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 600 }}>
-            {title}
-          </Typography>
-        )}
-      </>
-      {rows.length ? (
-        <TableContainer
-          sx={{
-            border: 1,
-            borderColor: 'divider',
-            borderRadius: '12px',
-            '& th': { bgcolor: 'action.hover', color: 'text.secondary', fontSize: 13 },
-            '& td': { py: 1.5, fontVariantNumeric: 'tabular-nums' },
-            '& tr:last-child td': { borderBottom: 0 },
-          }}
-        >
-          <Table size="small" aria-label={title}>
-            <TableHead>
-              <TableRow>
-                {(['rolesLabel', 'financeCurrency', 'receivable', 'payable'] as const).map((key) => (
-                  <TableCell
-                    align={key === 'receivable' || key === 'payable' ? 'right' : undefined}
-                    key={key}
-                  >
-                    {t(key)}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.role + row.currency}>
-                  <TableCell>{t(row.role === 'agent' ? 'agent' : 'customer')}</TableCell>
-                  <TableCell>{row.currency}</TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 600 }}>
-                    <bdi>{row.receivable}</bdi>
-                  </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 600 }}>
-                    <bdi>{row.payable}</bdi>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      ) : (
-        <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-          {t('financeNoPostedBalances')}
-        </Typography>
-      )}
+      {showTitle && <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 600 }}>{title}</Typography>}
+      <WorkspaceTable label={title} rows={rows} compact getRowId={balanceId} emptyLabel={t('financeNoPostedBalances')}
+        columns={[
+          { field: 'role', headerName: t('rolesLabel'), minWidth: 115, flex: 1, valueGetter: (_, row) => t(row.role === 'agent' ? 'agent' : 'customer') },
+          { field: 'currency', headerName: t('financeCurrency'), minWidth: 100, flex: 1 },
+          ...(['receivable', 'payable'] as const).map(field => ({
+            field, headerName: t(field), minWidth: 110, flex: 1, type: 'number' as const,
+            renderCell: ({ row }: { row: ContactBalanceData }) => <bdi dir="ltr">{row[field]}</bdi>,
+          })),
+        ]}/>
     </div>
   );
 }
@@ -105,6 +63,7 @@ export function ContactStatement({
   const [dates, setDates] = useState({ from: '', to: '' });
   const [currency, setCurrency] = useState('');
   const [page, setPage] = useState(0);
+  const [size, setSize] = useState(25);
   const [retry, setRetry] = useState(0);
   const [exportError, setExportError] = useState('');
   const [downloading, setDownloading] = useState(false);
@@ -114,7 +73,6 @@ export function ContactStatement({
   if (dates.from) query.set('date_from', dates.from);
   if (dates.to) query.set('date_to', dates.to);
   const endpoint = path + '/statement?' + query;
-  const size = 25;
   const source = useResource<ContactStatementData>(
     section === 'statement' ? endpoint + '&limit=' + size + '&offset=' + (currency ? 0 : page * size) : '',
     version,
@@ -169,37 +127,29 @@ export function ContactStatement({
     );
   return (
     <Stack spacing={2.5}>
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ alignItems: { md: 'center' } }}>
-        <DateFilters
-          from={dates.from}
-          to={dates.to}
-          onChange={(from, to) => {
-            setDates({ from, to });
-            setPage(0);
-            setCurrency('');
-          }}
-        />
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-          <TextField
-            select
-            label={t('financeCurrency')}
-            sx={{ minWidth: 160 }}
-            value={currency}
-            onChange={(event) => {
-              setCurrency(event.target.value);
+      <FinanceSummary heading="h3" name={t('contactStatement')} icon={<ReceiptLongOutlined />} borderRadius="28px"
+        details={<Typography variant="body2" color="text.secondary" sx={{ mt: 1, lineHeight: 1.65 }}>
+          {t('contactStatementDescription')}
+        </Typography>}
+        action={<>
+          <TableFilters advanced showActive label={t('contactStatement')}
+            values={{ ...dates, currency }}
+            fields={[
+              { key: 'from', type: 'date', label: ui('from') },
+              { key: 'to', type: 'date', label: ui('to') },
+              { key: 'currency', type: 'select', label: t('financeCurrency'), allLabel: t('financeAll'),
+                options: Array.from(new Set([...codes, ...(currency ? [currency] : [])]))
+                  .map(code => ({ value: code, label: code })) },
+            ]}
+            onChange={values => {
+              setDates({ from: values.from ?? '', to: values.to ?? '' });
+              setCurrency(values.currency ?? '');
               setPage(0);
-            }}
-          >
-            <MenuItem value="">{t('financeAll')}</MenuItem>
-            {codes.map((code) => (
-              <MenuItem key={code} value={code}>
-                {code}
-              </MenuItem>
-            ))}
-          </TextField>
+            }} />
           {canExport && (
             <Button
-              disabled={downloading}
+              variant="contained"
+              loading={downloading}
               onClick={async () => {
                 setDownloading(true);
                 setExportError('');
@@ -215,8 +165,7 @@ export function ContactStatement({
               {t('exportStatement')}
             </Button>
           )}
-        </Stack>
-      </Stack>
+        </>} />
       {exportError && <Alert severity="error">{exportError}</Alert>}
       {error && (
         <Alert severity="error" action={<Button onClick={() => setRetry((v) => v + 1)}>{t('retry')}</Button>}>
@@ -229,43 +178,27 @@ export function ContactStatement({
           {!!visible(first.opening_balances).length && (
             <Balances title={t('financeOpeningEntry')} rows={visible(first.opening_balances)} />
           )}
-          <Typography variant="h6">{t('contactMovements')}</Typography>
-          {movements?.length === 0 && page === 0 ? (
-            <Typography color="text.secondary" variant="body2">
-              {ui('empty')}
-            </Typography>
-          ) : movements ? (
-            <PaginatedTable
-              headers={[
-                t('financeDay'),
-                t('financeEntry'),
-                t('rolesLabel'),
-                t('contactDirection'),
-                t('financeAmount'),
-                t('financeBook'),
-                t('financeReason'),
-              ]}
-              count={currency ? (matched?.rows?.length ?? 0) : first.total_movements}
-              page={page}
-              onPage={setPage}
-              rows={movements.map((row) => ({
-                key: String(row.line_id),
-                cells: [
-                  new Date(row.created_at).toLocaleDateString(locale, { timeZone: 'Asia/Kabul' }),
-                  row.entry_id,
-                  t(row.role === 'agent' ? 'agent' : 'customer'),
-                  t(row.direction === 'payable' ? 'payable' : 'receivable'),
-                  <bdi>
-                    {row.amount} {row.currency}
-                  </bdi>,
-                  <bdi>{row.book_afn} AFN</bdi>,
-                  row.reason,
-                ],
-              }))}
-            />
-          ) : (
-            !error && <RequestState loading />
-          )}
+          <Box>
+            {movements ? (
+              <WorkspaceTable label={t('contactMovements')} rows={movements} getRowId={movementId}
+                serverPagination={{ model: { page, pageSize: size },
+                  rowCount: currency ? matched?.rows?.length : first.total_movements,
+                  hasNextPage: (page + 1) * size < (currency ? matched?.rows?.length ?? 0 : first.total_movements),
+                  onChange: model => { setPage(model.page); setSize(model.pageSize); } }}
+                columns={[
+                  { field: 'created_at', headerName: t('financeDay'), minWidth: 145, flex: 1,
+                    valueFormatter: value => new Date(value).toLocaleDateString(locale, { timeZone: 'Asia/Kabul' }) },
+                  { field: 'entry_id', headerName: t('financeEntry'), width: 95 },
+                  { field: 'role', headerName: t('rolesLabel'), minWidth: 100, valueFormatter: value => t(value === 'agent' ? 'agent' : 'customer') },
+                  { field: 'direction', headerName: t('contactDirection'), minWidth: 135, valueFormatter: value => t(value === 'payable' ? 'payable' : 'receivable') },
+                  { field: 'amount', headerName: t('financeAmount'), minWidth: 145, renderCell: ({ row }) => <bdi>{row.amount} {row.currency}</bdi> },
+                  { field: 'book_afn', headerName: t('financeBook'), minWidth: 165, renderCell: ({ value }) => <bdi>{value} AFN</bdi> },
+                  { field: 'reason', headerName: t('financeReason'), minWidth: 150, flex: 1 },
+                ]}/>
+            ) : (
+              !error && <RequestState loading />
+            )}
+          </Box>
           {!!visible(first.closing_balances).length && (
             <Balances title={t('closingBalance')} rows={visible(first.closing_balances)} />
           )}
