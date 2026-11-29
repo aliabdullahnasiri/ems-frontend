@@ -86,7 +86,7 @@ const words = {
  financeDay: ['Kabul business day', 'روز کاری کابل', 'د کابل کاري ورځ'],
  financeAll: ['All currencies', 'همه ارزها', 'ټول اسعار'],
  financeEntry: ['Entry', 'سند', 'سند'],
- financeActor: ['Posted by (user ID)', 'ثبت‌کننده (شناسه کاربر)', 'ثبتوونکی (د کارن پېژند)'],
+ financeActor: ['Posted by', 'ثبت‌کننده', 'ثبتوونکی'],
  financeAccount: ['Account', 'حساب', 'حساب'],
  financeOpeningEntry: ['Opening balance', 'موجودی افتتاحیه', 'پیلنی بیلانس'],
  financeReverse: ['Reverse opening', 'برگشت افتتاحیه', 'پیلنی ثبت بېرته وګرځوئ'],
