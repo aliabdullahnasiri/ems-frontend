@@ -1,7 +1,8 @@
+import { RecordPicker } from './RecordPicker';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useId, useState, type ReactNode } from 'react';
 import { AddRounded, ArrowBackRounded, BusinessOutlined, CheckCircleOutlineRounded, DeleteOutlineRounded, DownloadOutlined, EditOutlined, GroupsOutlined, LoginRounded, SettingsOutlined, ShieldOutlined, StorefrontOutlined, DoNotDisturbOnOutlined, SwapHorizRounded, UploadFileOutlined, PersonRemoveOutlined, PersonOffOutlined, PersonAddAltOutlined, ManageAccountsOutlined } from '@mui/icons-material';
-import { Alert, Avatar, Box, Button, ButtonBase, Checkbox, Chip, Container, Dialog, DialogActions, DialogContent, Divider, FormControlLabel, IconButton, ListItemButton, ListItemIcon, ListItemText, Paper, Portal, Skeleton, Snackbar, Stack, Tooltip, Typography } from '@mui/material';
+import { Alert, Avatar, Box, Button, ButtonBase, Chip, Container, Dialog, DialogActions, DialogContent, Divider, IconButton, ListItemButton, ListItemIcon, ListItemText, Paper, Portal, Skeleton, Snackbar, Stack, Tooltip, Typography } from '@mui/material';
 import type { GridColDef } from '@mui/x-data-grid';
 import { ShopSettings, type FinanceShop } from './ShopSettings';
 import { useResource } from './useResource';
@@ -288,8 +289,9 @@ function AssignmentForm({ path, options, mode }: { path: string; options: Option
   if (assigned?.error) return <DialogContent><Alert severity="error" action={<Button color="inherit" onClick={() => refresh(n => n + 1)}>{t('retry')}</Button>}>{assigned.error}</Alert></DialogContent>;
   if (!assigned?.data) return <DialogContent><Skeleton variant="rounded" height={120} /></DialogContent>;
   return <Edit title={t('saveChanges')} done={invalidateWorkspace} save={data => write(path, 'PUT', { [mode === 'roles' ? 'role_uuids' : 'permissions']: data.getAll('selected') })}>
-    {!options.length && <Typography>{t('noRows')}</Typography>}
-    {options.map(option => <FormControlLabel key={option.uuid} label={option.name} control={<Checkbox name="selected" value={mode === 'roles' ? option.uuid : option.name} defaultChecked={assigned.data?.some(item => item.uuid === option.uuid)} />} />)}
+    <RecordPicker multiple name="selected" label={t(mode === 'roles' ? 'assignRoles' : 'assignPermissions')}
+      options={options.map(option => ({ value: mode === 'roles' ? option.uuid : option.name, label: option.name, uuid: option.uuid }))}
+      defaultValues={assigned.data.map(option => mode === 'roles' ? option.uuid : option.name)}/>
   </Edit>;
 }
 function ShopTools({ shop, grants, refresh, tabIndex }: { shop: FinanceShop; grants: string[]; refresh: () => void; tabIndex: number }) {
