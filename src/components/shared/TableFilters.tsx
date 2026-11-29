@@ -1,5 +1,7 @@
+import { ChoiceToggle } from './ChoiceToggle';
+import { RecordPicker, type RecordOption } from './RecordPicker';
 import { useId, useState } from 'react';
-import { Box, Button, Chip, Dialog, DialogActions, DialogContent, MenuItem, Stack, TextField } from '@mui/material';
+import { Box, Button, Chip, Dialog, DialogActions, DialogContent, Stack } from '@mui/material';
 import { TuneRounded } from '@mui/icons-material';
 import { useAuthText } from '../auth/text';
 import { DateInput } from './DateInput';
@@ -9,11 +11,12 @@ import { SearchInput } from './Contracts';
 
 export type FilterField = { key: string; label: string } & (
  { type: 'search' | 'date' } |
- { type: 'select'; options: { value: string; label: string }[]; allLabel: string }
+ { type: 'select'; options: RecordOption[]; allLabel: string; allowNumericId?: boolean; toggle?: boolean }
 );
 
-export function TableFilters({ label, fields, values, onChange, advanced = false, showActive = !advanced }: {
+export function TableFilters({ label, fields, values, onChange, onOpen, advanced = false, showActive = !advanced }: {
  label: string;
+ onOpen?: () => void;
  advanced?: boolean;
  showActive?: boolean;
  fields: readonly FilterField[];
@@ -32,18 +35,17 @@ export function TableFilters({ label, fields, values, onChange, advanced = false
     const value = inputValues[field.key] ?? '';
     if (field.type === 'date') return <DateInput key={field.key} label={field.label} value={parseDate(value)}
      onChange={(date, error) => { if (!error) change(field.key, date?.format(dateFormat) ?? ''); }}/>;
-    if (field.type === 'select') return <TextField key={field.key} select fullWidth label={field.label} value={value}
-     onChange={event => change(field.key, event.target.value)}>
-     <MenuItem value="">{field.allLabel}</MenuItem>
-     {field.options.map(option => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
-    </TextField>;
+    if (field.type === 'select' && field.toggle) return <ChoiceToggle key={field.key} name={field.key} label={field.label}
+     options={[{ value: '', label: field.allLabel }, ...field.options]} value={value} onChange={next => change(field.key, next)}/>;
+    if (field.type === 'select') return <RecordPicker key={field.key} name={field.key} label={field.label} allowNumericId={field.allowNumericId}
+     options={[{ value: '', label: field.allLabel }, ...field.options]} value={value} onChange={next => change(field.key, next)}/>;
     return <SearchInput key={field.key} label={field.label} value={value} onChange={next => change(field.key, next)}/>;
    })}
   </Box>;
  return <Stack role="group" aria-label={label} spacing={showActive ? 1.25 : undefined} sx={{ minWidth: 0, flex: advanced ? undefined : 1 }}>
   <Stack direction="row" sx={{ gap: 1.25, flexWrap: 'wrap', alignItems: 'center' }}>
    {!advanced && renderFields(fields, values, update)}
-   {advanced && <Button variant="outlined" startIcon={<TuneRounded/>} onClick={() => setDraft({ ...values })}>
+   {advanced && <Button variant="outlined" startIcon={<TuneRounded/>} onClick={() => { onOpen?.(); setDraft({ ...values }); }}>
     {t('advancedTableFilters')}
    </Button>}
   </Stack>
