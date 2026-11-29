@@ -1,4 +1,5 @@
-import { Alert, Box, DialogContent, MenuItem, Skeleton, Stack, Typography } from '@mui/material';
+import { DefaultRecordPicker } from './RecordPicker';
+import { Alert, Box, DialogContent, Skeleton, Stack, Typography } from '@mui/material';
 import { request } from '../../api/client';
 import type { SettingsData } from '../../api/generated';
 import { useAuthText } from '../auth/text';
@@ -31,11 +32,8 @@ export function ShopSettings({ shop, editable, refresh }: { shop: FinanceShop; e
       <WorkspaceField key={key} name={key} maxLength={lengths[key]} label={t(key === 'name' ? 'nameLabel' : key)}
         required={key === 'name'} defaultValue={data[key] ?? ''} />
     ))}
-    <WorkspaceField select name="preferred_language" label={ui('language')} defaultValue={data.preferred_language}>
-      <MenuItem value="en">English</MenuItem>
-      <MenuItem value="fa">دری</MenuItem>
-      <MenuItem value="ps">پښتو</MenuItem>
-    </WorkspaceField>
+    <DefaultRecordPicker name="preferred_language" label={ui('language')} defaultValue={data.preferred_language}
+      options={[{ value: 'en', label: 'English' }, { value: 'fa', label: 'دری' }, { value: 'ps', label: 'پښتو' }]}/>
   </Edit>;
 }
 
