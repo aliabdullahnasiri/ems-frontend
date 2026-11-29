@@ -1,5 +1,6 @@
+import { focusField, FormContext, useFormValidation } from './formValidation';
 import { waitForSubmissionFeedback } from '../../utils/submissionDelay';
-import { createContext, useContext, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useContext, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, IconButton, Stack, TextField, Tooltip, Typography, type TextFieldProps } from '@mui/material';
 import { AttachFileOutlined, CloseRounded, UploadFileOutlined } from '@mui/icons-material';
 import { ApiError } from '../../api/client';
@@ -7,13 +8,13 @@ import { useAuthText } from '../auth/text';
 import { toast } from 'sonner';
 
 const DialogContext = createContext<{ close: () => void; setBusy: (busy: boolean) => void; destructive: boolean } | null>(null);
-const FormContext = createContext<{ errors: Record<string, string>; clear: (name: string) => void }>({ errors: {}, clear: () => {} });
-
-export function WorkspaceField({ name, helperText, maxLength, ...props }: TextFieldProps & { name: string; maxLength?: number }) {
+export function WorkspaceField({ name, helperText, maxLength, htmlInput, ...props }: TextFieldProps & {
+  name: string; maxLength?: number; htmlInput?: InputHTMLAttributes<HTMLInputElement> & { 'data-positive-id'?: boolean };
+}) {
   const { errors, clear } = useContext(FormContext);
   return <TextField {...props} name={name} fullWidth error={!!errors[name]} helperText={errors[name] || helperText}
     onChange={event => { clear(name); props.onChange?.(event); }}
-    slotProps={{ htmlInput: { maxLength }, formHelperText: { role: errors[name] ? 'alert' : undefined } }} />;
+    slotProps={{ htmlInput: { ...htmlInput, maxLength }, formHelperText: { role: errors[name] ? 'alert' : undefined } }} />;
 }
 export function WorkspaceFileField() {
   const t = useAuthText();
@@ -78,40 +79,16 @@ export function ModalHeader({ id, title, description, onClose, closeDisabled = f
 export function Edit({ title, children, save, done }: { title: string; children?: ReactNode; save: (data: FormData) => Promise<unknown>; done?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const validation = useFormValidation();
   const lock = useRef(false);
   const t = useAuthText();
   const dialog = useContext(DialogContext);
-  function validate(input: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement) {
-    if (input.disabled || !input.name || ['checkbox', 'radio', 'submit', 'button'].includes(input.type)) return '';
-    if (input instanceof HTMLInputElement && input.type === 'file') {
-      const file = input.files?.[0];
-      if (!file) return input.required ? t('requiredField') : '';
-      if (file.size === 0 || file.size > 5 * 1024 * 1024) return t('invalidFileSize');
-      if (!['application/pdf', 'image/png', 'image/jpeg'].includes(file.type)) return t('invalidFileType');
-      return '';
-    }
-    const value = input.value.trim();
-    if (input.required && !value) return t('requiredField');
-    if (!value) return '';
-    if ('maxLength' in input && input.maxLength > 0 && value.length > input.maxLength) return t('maximumLength').replace('{count}', String(input.maxLength));
-    if (input.name === 'slug' && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) return t('invalidSlug');
-    if (['uuid', 'user_uuid'].includes(input.name) && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) return t('invalidUuid');
-    if (input.name === 'preferred_language' && !['en', 'fa', 'ps'].includes(value)) return t('invalidLanguage');
-    return '';
-  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (lock.current) return;
     const form = event.currentTarget;
-    const issues: Record<string, string> = {};
-    for (const input of Array.from(form.elements)) {
-      if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement || input instanceof HTMLSelectElement)) continue;
-      const error = validate(input);
-      if (error) issues[input.name] = error;
-    }
-    setErrors(issues); setMessage('');
-    if (Object.keys(issues).length) { (form.elements.namedItem(Object.keys(issues)[0]) as HTMLElement | null)?.focus(); return; }
+    setMessage('');
+    if (!validation.check(form)) return;
     const data = new FormData(form);
     for (const input of form.querySelectorAll<HTMLInputElement>('input[type="file"][name]:not(:disabled)')) {
       const file = input.files?.[0];
@@ -121,24 +98,18 @@ export function Edit({ title, children, save, done }: { title: string; children?
     try { await waitForSubmissionFeedback(); await save(data); toast.success(t('savedWorkspace')); done?.(); dialog?.close(); }
     catch (failure) {
       if (failure instanceof ApiError) {
-        setErrors(failure.fields);
-        (form.elements.namedItem(Object.keys(failure.fields)[0] || '') as HTMLElement | null)?.focus();
+        validation.setErrors(failure.fields);
+        focusField(form, Object.keys(failure.fields)[0] || '');
       }
       setMessage(failure instanceof Error ? failure.message : t('retry'));
     } finally { lock.current = false; setBusy(false); dialog?.setBusy(false); }
   }
   return <Box component="form" noValidate aria-busy={busy} onSubmit={submit}
-    onBlur={event => {
-      const input = event.target;
-      if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement || input instanceof HTMLSelectElement) {
-        const error = validate(input);
-        setErrors(current => ({ ...current, [input.name]: error }));
-      }
-    }} sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-    <DialogContent sx={{ pt: 2 }}><FormContext.Provider value={{ errors, clear: name => setErrors(current => ({ ...current, [name]: '' })) }}>
-      <Stack component="fieldset" disabled={busy} spacing={2.5} sx={{ p: 0, m: 0, border: 0, minWidth: 0 }}>{children}</Stack>
+    onBlur={validation.onBlur} sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+    <DialogContent sx={{ px: { xs: 2, sm: 3 }, py: 2.5 }}><FormContext.Provider value={validation}>
+      <Stack component="fieldset" disabled={busy} useFlexGap spacing={2.5} sx={{ p: 0, m: 0, border: 0, minWidth: 0 }}>{children}</Stack>
     </FormContext.Provider>{message && <Alert severity="error" sx={{ mt: 2 }}>{message}</Alert>}</DialogContent>
-    <DialogActions sx={{ px: 3, py: 2, borderTop: 1, borderColor: 'divider', gap: 1 }}>
+    <DialogActions disableSpacing sx={{ px: { xs: 2, sm: 3 }, py: 2, borderTop: 1, borderColor: 'divider', gap: 1 }}>
       {dialog && <Button color="inherit" disabled={busy} onClick={dialog.close}>{t('cancel')}</Button>}
       <Button type="submit" variant="contained" color={dialog?.destructive ? 'error' : 'primary'} loading={busy} disabled={busy}>{title}</Button>
     </DialogActions>
