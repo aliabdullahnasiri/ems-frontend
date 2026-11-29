@@ -15,6 +15,7 @@ import { useLocale } from '../../i18n/locale';
 import { CopyableUuid } from './CopyableUuid';
 import { RequestState } from './Contracts';
 import { FinanceHistory } from './FinanceHistory';
+import { FinanceSummary } from './FinanceSummary';
 import { FinancialPosting } from './FinancialPosting';
 import { normalizeDigits, positiveDecimal } from './financeValues';
 import { useResource } from './useResource';
@@ -36,25 +37,6 @@ function FinanceSection({ title, actions, children }: { title?: string; actions?
    {title && <Typography component="h2" variant="h6">{title}</Typography>}{actions}
   </Stack>}
   {children}
- </Stack>;
-}
-
-function FinanceSummary({ label, name, icon, details, action }: {
- label: string; name: string; icon: ReactNode; details?: ReactNode; action?: ReactNode;
-}) {
- const { direction } = useLocale();
- return <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}
-  sx={{ p: 2, borderRadius: '24px', bgcolor: 'action.hover', alignItems: { sm: 'center' } }}>
-  <Stack direction="row" spacing={1.5} sx={{ flex: 1, minWidth: 0, alignItems: 'flex-start' }}>
-   <Box sx={{ display: 'grid', placeItems: 'center', width: 44, height: 44, flexShrink: 0,
-    borderRadius: '14px', bgcolor: 'background.paper', color: 'primary.main' }}>{icon}</Box>
-   <Box dir={direction} sx={{ minWidth: 0, textAlign: 'start' }}>
-    <Typography variant="body2" color="text.secondary">{label}</Typography>
-    <Typography component="h2" variant="h6" dir={direction} sx={{ overflowWrap: 'anywhere', textAlign: 'start' }}><bdi dir="auto">{name}</bdi></Typography>
-    {details}
-   </Box>
-  </Stack>
-  {action && <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>{action}</Stack>}
  </Stack>;
 }
 
