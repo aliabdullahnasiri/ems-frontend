@@ -6,3 +6,30 @@
   .MuiDialog-root:has(.exchange-receipt) .MuiDialogActions-root { display: none; }
   body:has(.exchange-receipt) { overflow: visible !important; }
 }
+
+.print-only { display: none; }
+@media print {
+  body:has(.operation-receipt) > #root { display: none; }
+  body:has(.operation-receipt) { overflow: visible !important; }
+  .MuiDialog-root:has(.operation-receipt),
+  .MuiDialog-root:has(.operation-receipt) :is(.MuiDialog-container, .MuiDialog-paper, .MuiDialogContent-root, .operation-receipt) {
+    position: static; display: block; overflow: visible; height: auto; max-height: none;
+    max-width: none; margin: 0; box-shadow: none;
+  }
+  .MuiDialog-root:has(.operation-receipt) :is(.MuiBackdrop-root, header),
+  .MuiDialogContent-root:has(.operation-receipt) > div > :not(.operation-receipt) { display: none; }
+}
+
+.statement-paper { display: none; }
+@media print {
+  .receipt, .statement-paper { overflow-wrap: anywhere; color-scheme: light; }
+  .receipt *, .statement-paper * { color: black !important; }
+  body:has(> .statement-paper) { display: block; overflow: visible !important; height: auto; background: white; }
+  body:has(> .statement-paper) > :not(.statement-paper) { display: none !important; }
+  .statement-paper, .statement-paper * { visibility: visible; }
+  .statement-paper { display: block; color: black; background: white; font: 10pt/1.5 'Vazirmatn', 'Public Sans', sans-serif; }
+  .statement-paper table { width: 100%; border-collapse: collapse; margin-block: 1em; }
+  .statement-paper caption { text-align: start; font-size: 12pt; font-weight: bold; }
+  .statement-paper th, .statement-paper td { padding: 4pt; border-bottom: 1px solid #aaa; text-align: start; }
+  .statement-paper tr { break-inside: avoid; }
+}
