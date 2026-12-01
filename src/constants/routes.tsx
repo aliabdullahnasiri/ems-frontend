@@ -1,3 +1,4 @@
+import { OperationRoute } from '../components/operations/OperationRoute';
 import { ExchangeRoute } from '../components/exchange/ExchangeRoute';
 import { ContactsRoute } from "../components/contacts/ContactsRoute";
 import { ShowChartOutlined, BadgeOutlined, PeopleOutlined, AccountBalanceWalletOutlined, CurrencyExchangeOutlined, DashboardRounded, PointOfSaleOutlined, ReceiptLongOutlined } from "@mui/icons-material";
@@ -34,6 +35,10 @@ const financePages = [
   { section: "ledger", path: "/financial-setup/ledger", label: "Ledger history", labelKey: "financeHistory", icon: ReceiptLongOutlined, permissions: ["settings:read", "report:read"] },
 ] as const;
 
+function operation(path: string, section: string, label: string, labelKey: AuthKey, grants: string[], permissions?:string[]): RouteItem {
+  return { path, label, labelKey, anyPermission:grants, permissions, icon:ReceiptLongOutlined, element:<OperationRoute section={section} title={labelKey}/> };
+}
+
 export const routes: RouteGroup[] = [{
   layout: "dashboard",
   pages: [
@@ -48,6 +53,17 @@ export const routes: RouteGroup[] = [{
       element: <ContactsRoute role="customer"/> },
     { label: "Agents", labelKey: "agentsLabel", path: "/agents", icon: BadgeOutlined, permissions: ["contact:read"],
       element: <ContactsRoute role="agent"/> },
+    operation('/payments','payments','Customer payments','paymentsNav',['payment:create','payment:read']),
+    operation('/hawalas','hawalas','Hawalas','hawalasNav',['hawala:read','hawala:create']),
+    operation('/agent-settlements','agent-settlements','Agent settlements','settlementsNav',['contact:read','agent_settlement:create']),
+    {label:'Daily operations',labelKey:'dailyNav',icon:PointOfSaleOutlined,children:[
+      operation('/expenses','expenses','Expenses','expensesNav',['report:read','expense:create','settings:update']),
+      operation('/cash-transfers','cash-transfers','Cash transfers','transfersNav',['report:read','cash_transfer:create']),
+      operation('/day-closings','day-closings','Business-day closing','closingsNav',['report:read','day_closing:create','day_closing:approve'])
+    ]},
+    {label:'Financial reports',labelKey:'reportsNav',icon:ShowChartOutlined,children:[
+      ...(['daily','cash','outstanding','profit','hawala','audit'] as const).map(kind=>operation('/reports/'+kind,kind,kind+' report', `${kind}Report`,['report:read'],kind==='audit'?['audit:read']:undefined))
+    ]},
     { label: "Financial setup", labelKey: "financeSetup", icon: AccountBalanceWalletOutlined, children: financePages.map(page => ({
       ...page,
       element: <FinanceRoute section={page.section}/>,
