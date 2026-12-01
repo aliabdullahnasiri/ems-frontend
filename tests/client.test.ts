@@ -50,3 +50,47 @@ test('workspace switches abort pending reads and invalidate old financial retrie
  await assert.rejects(read);
  await assert.rejects(oldIntent.submit(), /previous session/);
 });
+
+test('temporary refresh failure preserves the original financial intent for a manual retry', async () => {
+ setTokens({access:'expired',refresh:'valid'});
+ let refreshes = 0;
+ const keys: string[] = [];
+ globalThis.fetch = async (url, options) => {
+  if (String(url).endsWith('/auth/refresh')) {
+   refreshes++;
+   return refreshes === 1 ? new Response(null,{status:503}) : Response.json({data:{access_token:'renewed'}});
+  }
+  const headers = new Headers(options?.headers);
+  keys.push(headers.get('Idempotency-Key')!);
+  return headers.get('Authorization') === 'Bearer renewed' ? Response.json({id:1}) : new Response(null,{status:401});
+ };
+ const intent = financialIntent('/payments',{amount:'20.00'});
+ await assert.rejects(intent.submit(), {status:503});
+ assert.deepEqual(await intent.submit(), {id:1});
+ assert.deepEqual(keys, [intent.key, intent.key, intent.key]);
+});
+
+test('timeout with a caller signal retries a payment using its original key', async () => {
+ const timeout = AbortSignal.timeout;
+ let expire!: AbortController;
+ AbortSignal.timeout = () => (expire = new AbortController()).signal;
+ try {
+  const keys: string[] = [];
+  globalThis.fetch = async (_url, options) => {
+   keys.push(new Headers(options?.headers).get('Idempotency-Key')!);
+   if (keys.length === 1) {
+    expire.abort(new DOMException('Timed out', 'TimeoutError'));
+    options!.signal!.throwIfAborted();
+   }
+   return Response.json({id:3});
+  };
+  const caller = new AbortController();
+  await assert.rejects(request('/shops',{signal:caller.signal}),{status:0});
+  assert.equal(caller.signal.aborted,false);
+  keys.length = 0;
+  const intent = financialIntent('/payments', {amount:'3.00'});
+  await assert.rejects(intent.submit(),{status:0});
+  assert.deepEqual(await intent.submit(),{id:3});
+  assert.deepEqual(keys,[intent.key,intent.key]);
+ } finally { AbortSignal.timeout = timeout; }
+});
