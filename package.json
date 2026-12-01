@@ -9,7 +9,9 @@
     "test": "node tests/client.test.ts && vitest run",
     "lint": "eslint .",
     "preview": "vite preview",
-    "tauri": "npx tauri"
+    "tauri": "npx tauri",
+    "desktop:build": "node scripts/package-desktop.mjs",
+    "build:desktop-ui": "tsc -b && vite build --mode desktop --outDir src-tauri/target/desktop-dist"
   },
   "dependencies": {
     "@emotion/cache": "^11.14.0",
