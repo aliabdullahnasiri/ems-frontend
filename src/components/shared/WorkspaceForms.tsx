@@ -14,7 +14,7 @@ export function WorkspaceField({ name, helperText, maxLength, htmlInput, ...prop
   const { errors, clear } = useContext(FormContext);
   return <TextField {...props} name={name} fullWidth error={!!errors[name]} helperText={errors[name] || helperText}
     onChange={event => { clear(name); props.onChange?.(event); }}
-    slotProps={{ htmlInput: { ...htmlInput, maxLength }, formHelperText: { role: errors[name] ? 'alert' : undefined } }} />;
+    slotProps={{ ...props.slotProps, htmlInput: { ...htmlInput, maxLength }, formHelperText: { role: errors[name] ? 'alert' : undefined } }} />;
 }
 export function WorkspaceFileField() {
   const t = useAuthText();
