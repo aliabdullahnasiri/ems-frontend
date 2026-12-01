@@ -43,9 +43,9 @@ export function invalidateWorkspace() {
 }
 export function setTokens(value?: Tokens) { tokens = value; saveSession(value); invalidateWorkspace(); }
 const base = (import.meta.env?.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
-export async function request<T>(path: string, options: RequestInit = {}, binary = false, anonymous = false): Promise<T> {
+export async function request<T>(path: string, options: RequestInit = {}, binary: boolean | "download" = false, anonymous = false): Promise<T> {
  const epoch = generation;
- const signal = AbortSignal.any([sessionRequests.signal, options.signal || AbortSignal.timeout(30000)]);
+ const signal = AbortSignal.any([sessionRequests.signal, AbortSignal.timeout(30000), ...(options.signal ? [options.signal] : [])]);
  const originalAccess = tokens?.access;
  const headers = new Headers(options.headers);
  if (options.body && typeof options.body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type','application/json');
@@ -60,14 +60,15 @@ export async function request<T>(path: string, options: RequestInit = {}, binary
      refreshing = (async () => {
       try {
        const r = await fetch(`${base}/auth/refresh`, { method:'POST', headers:{ Authorization:`Bearer ${refreshToken}` }, signal: AbortSignal.timeout(30000) });
-       if (!r.ok) throw new ApiError(401,'Session expired');
+       if (r.status === 401 || r.status === 403) throw new ApiError(401,'Session expired');
+       if (!r.ok) throw new ApiError(r.status,'Backend unavailable');
        const result = await r.json();
        if (typeof result.data?.access_token !== 'string') throw new ApiError(401,'Session expired');
        if (generation === epoch && tokens) {
         tokens.access = result.data.access_token;
         saveSession(tokens);
        }
-      } catch (error) { if (generation === epoch) setTokens(); throw error; }
+      } catch (error) { if (generation === epoch && error instanceof ApiError && error.status === 401) setTokens(); throw error; }
      })().finally(() => { if (generation === epoch) refreshing = undefined; });
     }
     await refreshing;
@@ -92,6 +93,7 @@ export async function request<T>(path: string, options: RequestInit = {}, binary
  if (binary) {
   const blob = await response.blob();
   if (generation !== epoch) throw new ApiError(409,'Workspace changed');
+  if (binary === "download") return { blob, disposition: response.headers.get('Content-Disposition') } as T;
   return blob as T;
  }
  if (response.status === 204) return undefined as T;
