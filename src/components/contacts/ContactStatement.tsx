@@ -1,3 +1,4 @@
+import { PrintStatement } from './PrintStatement';
 import { WorkspaceTable } from '../shared/WorkspaceTable';
 import { useEffect, useState } from 'react';
 import {
@@ -131,8 +132,7 @@ export function ContactStatement({
         details={<Typography variant="body2" color="text.secondary" sx={{ mt: 1, lineHeight: 1.65 }}>
           {t('contactStatementDescription')}
         </Typography>}
-        action={<>
-          <TableFilters advanced showActive label={t('contactStatement')}
+        action={<TableFilters advanced showActive label={t('contactStatement')}
             values={{ ...dates, currency }}
             fields={[
               { key: 'from', type: 'date', label: ui('from') },
@@ -145,7 +145,8 @@ export function ContactStatement({
               setDates({ from: values.from ?? '', to: values.to ?? '' });
               setCurrency(values.currency ?? '');
               setPage(0);
-            }} />
+            }}>
+          {canExport && first && <PrintStatement key={endpoint + currency} endpoint={endpoint} currency={currency} />}
           {canExport && (
             <Button
               variant="contained"
@@ -165,7 +166,7 @@ export function ContactStatement({
               {t('exportStatement')}
             </Button>
           )}
-        </>} />
+        </TableFilters>} />
       {exportError && <Alert severity="error">{exportError}</Alert>}
       {error && (
         <Alert severity="error" action={<Button onClick={() => setRetry((v) => v + 1)}>{t('retry')}</Button>}>
