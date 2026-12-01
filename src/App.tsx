@@ -29,6 +29,13 @@ function App() {
  const pageNames: Record<string, string> = {
   '/exchanges/rates': text('rateHistory'),
   '/exchanges/history': text('tradeHistory'),
+  '/payments': text('paymentsNav'),
+  '/hawalas': text('hawalasNav'),
+  '/agent-settlements': text('settlementsNav'),
+  '/expenses': text('expensesNav'),
+  '/cash-transfers': text('transfersNav'),
+  '/day-closings': text('closingsNav'),
+  ...Object.fromEntries((['daily','cash','outstanding','profit','hawala','audit'] as const).map(kind => ['/reports/'+kind, text(`${kind}Report`)])),
   '/customers': text('customersLabel'),
   '/agents': text('agentsLabel'),
   '/dashboard': t('dashboard'),
