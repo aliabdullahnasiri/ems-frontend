@@ -31,11 +31,11 @@ there; the CLI needs no server and is the first choice.
 
 Auto-generated from the Prowl index, refreshed on each `overview`/`init`. Prefer retrieving from Prowl (and reading the cited files) over grepping or relying on training memory; this is the current shape of the repo.
 
-- size: 99 files, 10460 symbols, 485 edges (resolved 271, external deps 203, unresolved 11)
-- languages: tsx:51 typescript:24 json:7 markdown:6 css:4 rust:3 javascript:1 python:1
-- subsystems: src/components(35,tsx) · src/context(10,typescript) · tests(8,tsx) · src(4,css) · src/api(4,typescript) · src/utils(4,typescript) · misc(3,json) · src/theme(3,css)
-- entrypoints: src/components/shared/Workspace.tsx · src/components/auth/MyProfile.tsx · src/components/auth/AccountSecurity.tsx · src/components/shared/FinancePage.tsx · src/main.tsx · src/components/auth/AuthPage.tsx · src/layouts/Dashboard.tsx
-- central files (most depended-on): src/i18n/locale.tsx · src/api/client.ts · src/components/auth/text.ts · src/constants/sidenav.ts · src/api/generated.ts
+- size: 131 files, 10570 symbols, 755 edges (resolved 472, external deps 272, unresolved 11)
+- languages: tsx:79 typescript:28 json:7 markdown:6 css:4 rust:3 javascript:1 python:1
+- subsystems: src/components(62,tsx) · tests(13,tsx) · src/context(10,typescript) · src(4,css) · src/api(4,typescript) · src/utils(4,typescript) · misc(3,json) · src/theme(3,css)
+- entrypoints: src/components/shared/Workspace.tsx · src/components/contacts/ContactsPage.tsx · src/components/exchange/ExchangeCounter.tsx · src/components/auth/MyProfile.tsx · src/components/operations/OperationsPage.tsx · src/components/auth/AccountSecurity.tsx · src/components/shared/FinancePage.tsx · src/main.tsx · (+2 more)
+- central files (most depended-on): src/i18n/locale.tsx · src/api/client.ts · src/components/auth/text.ts · src/api/generated.ts · src/constants/sidenav.ts
 - read these guides first: README.md · DESIGN.md · DEVELOPMENT.md
 
 Depth on demand: `prowl find|def|outline|references <name>`, `search <text>`, `context search "<question>"`, `sketch <ui>`.
