@@ -1,3 +1,4 @@
+import { downloadPrivate } from '../contacts/downloadPrivate';
 import { RecordPicker } from './RecordPicker';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useId, useState, type ReactNode } from 'react';
@@ -322,13 +323,7 @@ function ShopTools({ shop, grants, refresh, tabIndex }: { shop: FinanceShop; gra
     {grants.includes('attachment:read') && <ActionDialog title={t('downloadFile')} icon={<DownloadOutlined />} compact tabIndex={tabIndex}>
       <Edit title={t('downloadFile')} save={async form => {
         const uuid = field(form, 'uuid');
-        const blob = await request<Blob>('/files/' + encodeURIComponent(uuid), {}, true);
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = uuid;
-        link.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        await downloadPrivate('/files/' + encodeURIComponent(uuid), uuid);
       }}>
         <WorkspaceField required name="uuid" label={t('attachmentId')} defaultValue={attachment} />
       </Edit>
