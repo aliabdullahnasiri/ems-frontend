@@ -1,6 +1,6 @@
 import { ChoiceToggle } from './ChoiceToggle';
 import { RecordPicker, type RecordOption } from './RecordPicker';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Box, Button, Chip, Dialog, DialogActions, DialogContent, Stack } from '@mui/material';
 import { TuneRounded } from '@mui/icons-material';
 import { useAuthText } from '../auth/text';
@@ -14,7 +14,8 @@ export type FilterField = { key: string; label: string } & (
  { type: 'select'; options: RecordOption[]; allLabel: string; allowNumericId?: boolean; toggle?: boolean }
 );
 
-export function TableFilters({ label, fields, values, onChange, onOpen, advanced = false, showActive = !advanced }: {
+export function TableFilters({ children, label, fields, values, onChange, onOpen, advanced = false, showActive = !advanced }: {
+ children?: ReactNode;
  label: string;
  onOpen?: () => void;
  advanced?: boolean;
@@ -43,11 +44,13 @@ export function TableFilters({ label, fields, values, onChange, onOpen, advanced
    })}
   </Box>;
  return <Stack role="group" aria-label={label} spacing={showActive ? 1.25 : undefined} sx={{ minWidth: 0, flex: advanced ? undefined : 1 }}>
-  <Stack direction="row" sx={{ gap: 1.25, flexWrap: 'wrap', alignItems: 'center' }}>
+  <Stack direction={children ? { xs: 'column', sm: 'row' } : 'row'} sx={{ gap: 1, flexWrap: 'wrap',
+   alignItems: children ? { xs: 'stretch', sm: 'center' } : 'center' }}>
    {!advanced && renderFields(fields, values, update)}
    {advanced && <Button variant="outlined" startIcon={<TuneRounded/>} onClick={() => { onOpen?.(); setDraft({ ...values }); }}>
     {t('advancedTableFilters')}
    </Button>}
+   {children}
   </Stack>
   {advanced && draft && <Dialog open fullWidth maxWidth="xs" aria-labelledby={titleId} aria-describedby={titleId + '-description'}
    onClose={() => setDraft(null)} slotProps={{ paper: { sx: { borderRadius: '24px' } } }}>
