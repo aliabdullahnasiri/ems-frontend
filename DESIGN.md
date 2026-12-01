@@ -25,17 +25,7 @@ The navbar already implements a working Ctrl/Cmd+K page palette.
 
 ## Workspace composition
 
-Content follows reading direction. The header contains the title, a short explanation,
-and one primary account action. One account surface groups profile and security links;
-a separate access surface explains the actual organization connection. No invented
-revenue, activity, notifications, or other unsupported financial statistics.
-
-    Workspace title / explanation                Primary action
-    Account identity and account actions         Workspace access
-
-Review: avoid a generic dashboard card grid. The existing home is an account/workspace
-shell, so use real account and organization data with grouped rows rather than dummy
-metrics. Keep global navigation flat, and use motion only to explain interaction.
+The dashboard opens with the page title and two Recharts figures for the working shop. Exchange volume compares received and paid amounts in one currency. A doughnut shows the distribution of hawala statuses. Align these figures with the account and organization cards below, using two columns on desktop and one on mobile. Keep the profile and security links, membership details and copyable organization UUID in their existing cards. Report tools belong on the dedicated report pages.
 
 ## Customers and agents
 
@@ -45,7 +35,7 @@ metrics. Keep global navigation flat, and use motion only to explain interaction
 - Group phone, address, and permitted identification in a single contact profile. Keep the copyable UUID in its heading and give multiline notes a separate reading area that stacks below the fields on mobile.
 - Use a rounded Statement header card with the title, description, and actions. Give the title and description an 8 px gap and use a 28 px card radius. Place the movements table below the card without a separate visible heading, and let the table scroll horizontally on narrow screens.
 - In the customer Current balances tab, use the same rounded summary card, with a wallet icon, a short description, and the Post opening balance action. Place posting feedback and the balances table below it.
-- Put From, To, and Currency in the Statement's Advanced filters dialog. Keep CSV download beside Advanced filters. CSV export includes all currencies for the applied date range.
+- Put From, To, and Currency in the Statement's Advanced filters dialog. Align CSV download with Advanced filters in one action row. Stack the actions on phones. Show applied filters and Clear filters together below both actions. CSV export includes all currencies for the applied date range.
 
 ## Motion
 
@@ -84,3 +74,19 @@ Place the primary New exchange button beside Advanced filters. It opens the exch
 Keep 12 px between a switch or checkbox and its label. The whole labeled row is clickable and at least 44 px tall. Align the control with the surrounding fields and allow long labels to wrap in either text direction.
 
 In edit dialogs, keep 20 px between fields and align the content and footer to the same horizontal inset. Use 16 px on phones and 24 px from the small-screen breakpoint upward.
+
+## Payments, hawalas and daily operations
+
+Customer payments and agent settlements have separate pages. Each starts with the contact picker and shows outstanding amounts in their original currency and direction. Allocation fields show the remaining amount beside the obligation number. For a different-currency customer payment, select an existing unpaid exchange after posting it. Its open legs can be recovered after navigating away or reloading.
+
+Hawala details show payout, agent settlement, fee recognition and refund balances separately. Draft edits stop at confirmation. Record local and partner payouts with beneficiary verification and evidence. Use the original confirmation snapshot for reprints.
+
+Keep expense and transfer entry available to cashiers with posting permission. History, current business day and saved closing reports require report access. Counts show expected cash, physical count and difference by box and currency. Owners review the saved cutoff and discrepancies before confirmation.
+
+## Financial reporting
+
+Cash reports identify movement when a start is supplied. Show historical AFN book values beside original currency amounts, with gross receivables, payables, pending hawalas and refund liabilities identifiable separately. Report exports reuse the displayed cutoff and applied filters. The audit view requires both reporting and audit grants.
+
+Use the rate-history layout for operations and reports. Place the shop icon, working shop name and record count in the inset summary. Align advanced filters and the primary action at its trailing edge. Use the shared data grid below it. Expense categories, settlement details and report sections have tabs so an operator can focus on one set of records at a time.
+
+On payment and agent settlement history, choose the customer or agent inside Advanced filters. Show the applied contact as a removable chip. The record-entry action opens its own contact picker when needed.
