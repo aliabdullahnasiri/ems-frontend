@@ -44,7 +44,7 @@ Acceptance: token refresh is coordinated, errors map to forms, and repeated unce
 - [x] Implement profile editing, session listing, individual revocation and revoke-all.
 - [x] Implement supported OTP/TOTP setup, verification, enable/disable and recovery-code flows from current OpenAPI schemas.
 - [x] Keep credentials, OTPs, QR secrets and recovery codes out of logs, analytics and reusable query caches.
-- [x] Decide and document token storage separately for browser and Tauri; existing localStorage utilities store UI preferences only.
+- [x] Decide and document token storage separately for browser and Tauri; the browser and desktop webview restore the current origin’s stored session and verify it with the API.
 
 Acceptance: login, challenge expiry/replay, refresh failure, logout and session revocation are tested against the backend.
 
@@ -124,46 +124,62 @@ Rates, postings and reversals commit before the API acknowledges success. Separa
 
 ## Phase 7 — Customer payments
 
-- [ ] Show outstanding obligations and partial/final allocation controls, preserving each obligation's unit/direction.
-- [ ] Implement receive/pay forms, allocation limits and exact validation against the backend.
-- [ ] Implement different-currency settlement as the documented fully unpaid exchange bridge followed by payment; recover safely if only the first step succeeds.
-- [ ] Add payment history, receipts and owner-approved reversals; refresh affected obligations/cash after successful writes.
+- [x] Show outstanding obligations and partial/final allocation controls, preserving each obligation's unit/direction.
+- [x] Implement receive/pay forms, allocation limits and exact validation against the backend.
+- [x] Implement different-currency settlement as the documented fully unpaid exchange bridge followed by payment; recover safely if only the first step succeeds.
+- [x] Add payment history, receipts and owner-approved reversals; refresh affected obligations/cash after successful writes.
 
 Acceptance: a 10,000 AFN debt paid by 6,000 leaves 4,000; bridge settlements and reversed payments reconcile correctly.
 
 ## Phase 8 — Hawala and agent settlements
 
-- [ ] Build incoming/outgoing drafts, full terms, sender/recipient/destination and fee recognition policy forms.
-- [ ] Implement confirm, payout, cancel, partial/full refund and owner review using actual transition schemas/permissions.
-- [ ] Clearly separate payout state, agent settlement state, refund due and earned fees.
-- [ ] Record beneficiary/instruction verification and evidence references without suggesting an external transfer was sent automatically.
-- [ ] Freeze editing after confirmation; retain lifecycle history and confirmation receipts.
-- [ ] Implement agent obligations, receive/pay allocations, settlements, statements and permitted reversals.
+- [x] Build incoming/outgoing drafts, full terms, sender/recipient/destination and fee recognition policy forms.
+- [x] Implement confirm, payout, cancel, partial/full refund and owner review using actual transition schemas/permissions.
+- [x] Clearly separate payout state, agent settlement state, refund due and earned fees.
+- [x] Record beneficiary/instruction verification and evidence references without suggesting an external transfer was sent automatically.
+- [x] Freeze editing after confirmation; retain lifecycle history and confirmation receipts.
+- [x] Implement agent obligations, receive/pay allocations, settlements, statements and permitted reversals.
 
 Acceptance: duplicate payout/refund attempts, cancellation with live settlements, deferred fees and partial settlement are covered.
 
 ## Phase 9 — Expenses and business-day closing
 
-- [ ] Build expense categories, current-Kabul-date expenses, evidence upload and permitted reversals.
-- [ ] Implement same-currency cash transfers between distinct cashboxes; show no profit effect.
-- [ ] Open a business day, collect counted cash per currency/cashbox and display expected/count/difference.
-- [ ] Submit closing, handle owner review and approved discrepancy adjustment, then open the next actual business day.
-- [ ] Respect closed-period rejection; reprint/export saved closing reports without reposting balances.
-- [ ] Accommodate permission asymmetry: cashiers may post operations but cannot read report-protected lists/current-day endpoints by default. Request a backend contract decision if the UI needs more access; never broaden grants silently.
+- [x] Build expense categories, current-Kabul-date expenses, evidence upload and permitted reversals.
+- [x] Implement same-currency cash transfers between distinct cashboxes; show no profit effect.
+- [x] Open a business day, collect counted cash per currency/cashbox and display expected/count/difference.
+- [x] Submit closing, handle owner review and approved discrepancy adjustment, then open the next actual business day.
+- [x] Respect closed-period rejection; reprint/export saved closing reports without reposting balances.
+- [x] Accommodate permission asymmetry: cashiers may post operations but cannot read report-protected lists/current-day endpoints by default. Request a backend contract decision if the UI needs more access; never broaden grants silently.
 
 Acceptance: unexplained differences cannot be confirmed, balances carry once, and next-day opening follows confirmed closing.
 
 ## Phase 10 — Dashboard, reports and audit
 
-- [ ] Build permission-aware dashboard, daily/cash/outstanding/profit/hawala reports and protected audit views.
-- [ ] Use returned historical AFN book values and valuation disclosures; never estimate profit using today's rate.
-- [ ] Implement day/start/cutoff/closing/cashier/currency/contact/cashbox filters according to each report's semantics.
-- [ ] Show gross customer/agent directions, pending hawalas and refunds separately from earned profit.
-- [ ] Download CSV using response headers and preserve the returned shop/filter/generation metadata.
-- [ ] Explain that dashboard balances are cumulative while its profit/volume honor start; cash with start shows movement.
+- [x] Build permission-aware dashboard, daily/cash/outstanding/profit/hawala reports and protected audit views.
+- [x] Use returned historical AFN book values and valuation disclosures; never estimate profit using today's rate.
+- [x] Implement day/start/cutoff/closing/cashier/currency/contact/cashbox filters according to each report's semantics.
+- [x] Show gross customer/agent directions, pending hawalas and refunds separately from earned profit.
+- [x] Download CSV using response headers and preserve the returned shop/filter/generation metadata.
+- [x] Keep the dashboard to exchange volume and hawala status charts above the profile and organization cards. The detailed cash report shows movement when a start is selected.
 - [ ] Obtain owner/accountant review of displayed profit and representative reconciliation examples. Backend human accounting acceptance is still pending.
 
 Acceptance: screen totals and exports match the same backend cutoff and filters, including reversal history.
+
+### Phase 7–10 verification
+
+The production frontend was exercised in Chromium against an isolated SQLite backend. The API used a fresh session for each browser request. Payment, hawala, agent settlement, expense, transfer and closing writes now commit before the API returns success.
+
+| Reconciliation | Verified result |
+| --- | --- |
+| Customer receives credit of 10,000 AFN and pays 6,000 AFN | 4,000 AFN remains. The owner can reverse the payment from its saved receipt. |
+| Customer pays an AFN obligation in USD | An identical retry recovered the unpaid exchange after a lost response. After reload, receiving 50 USD allocated 3,500 AFN at 70 AFN/USD. The printed payment receipt retained the conversion. |
+| Outgoing hawala and partial cash settlement | Confirmation created the agent obligation. The browser recorded a partial settlement, verified that it blocked cancellation, reversed it, cancelled the hawala, then paid the refund in two installments. The backend suite also covers incoming and partner payouts and fee recognition. |
+| Daily cash count | A posted expense and a transfer between two boxes appeared in the count. The owner confirmed the saved closing. Backend tests cover overages, discrepancies, next-day opening and closed-period rejection. |
+| Historical reporting | The browser opened all six report types and the dashboard. CSV downloads used the server filenames and preserved the displayed cutoff at microsecond precision. |
+
+At a 390 px viewport, the payments, hawalas, business-day and profit screens fit in both Dari and Pashto. A cashier permission test verifies that entry forms open without querying report-protected history or current-day resources.
+
+Owner/accountant sign-off is pending. The review should reconcile the payment reversal, the linked exchange, deferred hawala fees and the closing adjustment against the shop's own books before release.
 
 ## Phase 11 — Local operation, receipts and release acceptance
 
