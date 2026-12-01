@@ -1,3 +1,4 @@
+import { ConnectionNotice } from './components/shared/ConnectionNotice';
 import { ExchangeIndex } from './components/exchange/ExchangeRoute';
 import { lazy, useEffect } from 'react';
 import { RouteSkeleton } from './components/shared/PageSkeleton';
@@ -44,7 +45,7 @@ function App() {
   document.title = pageName ? `EMS · ${pageName}` : 'EMS';
  }, [pageName]);
 
- return <PageLoading><Routes>
+ return <PageLoading><ConnectionNotice/><Routes>
  <Route path="/exchanges/new" element={<Navigate replace to="/exchanges/history?new=1"/>}/>
  <Route path="/exchanges" element={<RequireAuth><ExchangeIndex/></RequireAuth>}/>
  <Route path="/contacts" element={<Navigate to="/customers" replace/>}/>
